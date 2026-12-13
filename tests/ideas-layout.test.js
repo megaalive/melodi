@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { startAuditServer } from "../tools/ui-audit.mjs";
+import { disableIdeasCountIn } from "./helpers/ideas-recording.js";
 
 // I1 diuji seperti pengguna nyata: lagu kosong harus membuka tab Ide, keyboard
 // harus utuh di viewport HP dan desktop, dan satu rekam -> Pakai harus menambah
@@ -34,7 +35,7 @@ async function pressKey(page, selector, holdMs) {
 const FOUR_NOTES = ["60", "62", "64", "67"];
 
 async function recordFourNotes(page, pitches = FOUR_NOTES) {
-  await page.locator("[data-action='ideas-count-in']").uncheck();
+  await disableIdeasCountIn(page);
   await page.locator("#ideas-record").click();
   await page.waitForTimeout(120);
   for (const pitch of pitches) await pressKey(page, `[data-pitch='${pitch}']`, 240);
@@ -245,6 +246,41 @@ test("rekam satu take, pakai, dan undo dalam satu langkah", async () => {
     const afterUndo = await page.evaluate(() => window.melodi.commands.getSong().notes.length);
     assert.equal(afterUndo, 0, "satu Undo harus mengembalikan take utuh");
     await page.close();
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("Ideas count-in starts without a note and respects the selected two-bar limit in Chromium", async () => {
+  const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1363, height: 936 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(url);
+    await page.waitForFunction(() => Boolean(window.melodi?.commands));
+    const settings = page.locator(".ideas-advanced > summary");
+    await settings.click();
+    assert.equal(await page.locator("[data-action='ideas-count-in']").isChecked(), true);
+    await page.locator("[data-action='ideas-auto-stop-bars']").selectOption("2");
+    await settings.click();
+
+    const record = page.locator("#ideas-record");
+    const root = page.locator("#ideas-section");
+    const banner = root.locator("[data-entity='ideas-record-banner']");
+    await record.click();
+    await root.locator("[data-entity='ideas-status']").filter({ hasText: "Hitung masuk 1 dtk" }).waitFor({ timeout: 8000 });
+    assert.equal(await root.getAttribute("data-count-in"), "true");
+    await page.waitForSelector("#ideas-section[data-count-in='false'][data-recording='true']");
+    assert.match(await banner.textContent(), /Merekam .*0 nada/);
+    assert.equal(await record.getAttribute("aria-pressed"), "true");
+    await page.waitForSelector("#ideas-section[data-recording='false']");
+    assert.equal(await record.getAttribute("aria-pressed"), "false");
+    assert.equal(await banner.isHidden(), true);
+    assert.equal(await root.getAttribute("data-take-count"), "0");
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
@@ -527,11 +563,11 @@ test("keadaan kosong Ide memberi satu petunjuk dan catatan satu nada sekali tamp
     await page.waitForFunction(() => Boolean(window.melodi?.commands), null, { timeout: 15000 });
     const hint = page.locator("[data-entity='ideas-empty-hint']");
     assert.equal(await hint.isVisible(), true, "petunjuk tampil saat papan take masih kosong");
-    assert.match((await hint.textContent()).trim(), /^Tekan Rekam, mainkan 4 nada, lalu Kembangkan atau Lanjutkan\.$/);
+    assert.match((await hint.textContent()).trim(), /^Tekan Rekam, lalu mainkan melodi pada tuts\.$/);
     assert.equal(await page.locator("[data-entity='ideas-mono-hint']").isVisible(), false);
 
     // Dua tuts ditekan bersamaan saat merekam: take tetap satu nada.
-    await page.locator("[data-action='ideas-count-in']").uncheck();
+    await disableIdeasCountIn(page);
     await page.locator("[data-entity='ideas-keyboard']").focus();
     await page.locator("#ideas-record").click();
     await page.waitForTimeout(120);
@@ -600,5 +636,56 @@ test("QWERTY hanya bunyi di mode Ide dan mati saat fokus di input", async () => 
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
+  }
+});
+test("recording preserves equal-length takes and the real order of a still-held note", async () => {
+  const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.setDefaultTimeout(8_000);
+    await page.goto(url);
+    await page.waitForFunction(() => Boolean(window.melodi?.commands));
+
+    const status = page.locator("[data-entity='ideas-status']");
+    const takes = page.locator("[data-entity='ideas-take']");
+    const record = page.locator("#ideas-record");
+    await page.locator("[data-action='ideas-try-sample']").click();
+    assert.match(await status.textContent(), /Siap · 4 nada/);
+    await takes.first().locator("[data-action='ideas-discard']").click();
+    assert.equal(await takes.count(), 0);
+
+    await disableIdeasCountIn(page, { disableAutoStop: true });
+    async function capture(first, last, holdLast) {
+      await record.click();
+      await page.waitForFunction(() => document.querySelector("#ideas-record").getAttribute("aria-pressed") === "true");
+      await page.keyboard.down(first);
+      await page.waitForTimeout(200);
+      await page.keyboard.up(first);
+      await page.waitForTimeout(150);
+      await page.keyboard.down(last);
+      await page.waitForTimeout(230);
+      if (!holdLast) await page.keyboard.up(last);
+      await record.press("Enter");
+      await page.waitForFunction(() => document.querySelector("#ideas-record").getAttribute("aria-pressed") === "false");
+      if (holdLast) await page.keyboard.up(last);
+    }
+
+    await capture("g", "h", false);
+    await capture("d", "a", true);
+
+    const saved = await takes.evaluateAll(rows => rows.map(row => [row.dataset.takeId, row.dataset.noteCount]));
+    assert.equal(saved.length, 2);
+    assert.notEqual(saved[0][0], saved[1][0]);
+    assert.deepEqual(saved.map(([, count]) => count), ["2", "2"]);
+    assert.match(await status.textContent(), /Siap · 2 nada/);
+
+    await takes.first().locator("[data-action='ideas-use']").click();
+    const notes = await page.evaluate(() => window.melodi.commands.getSong().notes);
+    assert.deepEqual(notes.map(note => note.pitch), [64, 60], "the last, lower key must not move before the first");
+    assert.ok(notes[1].startTick > notes[0].startTick);
+  } finally {
+    await browser.close();
+    server.close();
   }
 });

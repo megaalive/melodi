@@ -1,28 +1,28 @@
 import { createProgressionWorkspace } from './ui/progression.js?v=20261003.99';
-import { createStudioWorkspace, musicalPosition, noteVolumeForVelocity } from "./ui/studio.js?v=20261003.99&ux=20261213.1";
+import { createStudioWorkspace, musicalPosition, noteVolumeForVelocity } from "./ui/studio.js?v=20261003.99&ux=20261213.4";
 import { harmonyContextRange, renderHarmonyInspector, setHarmonyEditorRange, readChordDrawDefaults, renderChordDrawControl } from "./ui/harmony.js?v=20261003.99";
 import { automaticLoopEndTick, canonicalSongEndTick as musicalEndTick } from "./core/timeline.js?v=20261003.99&rhythm=20261213.1";
 import { harmonyKeyboardIntent } from "./ui/harmony-interactions.js?v=20261003.99";
 import { PPQ, createBlankSong, createId, createSong, midiToPitch, pitchToMidi, setCloneProbe } from "./core/model.js?v=20261003.99";
-import { createCommands } from "./core/commands.js?v=20261003.99&patch=20261012.1&project=20261213.1";
+import { createCommands } from "./core/commands.js?v=20261003.99&patch=20261012.1&project=20261213.1&playback=20261213.2";
 import { MAX_ROLL_ZOOM, MIN_ROLL_ZOOM, ROLL_ZOOM_STEP, SNAP_TICKS } from "./core/editor.js";
 import { normalizePlaybackState, normalizeRuntimeState, VIEW_REGION_MODES } from "./core/runtime-state.js?v=20261003.99";
-import { DEFAULT_LANGUAGE, message } from "./i18n/messages.js?v=20261003.99&project=20261213.1";
-import { createAudioPlayer } from "./audio/player.js?v=20261003.99&patch=20261012.1&rhythm=20261213.1";
+import { DEFAULT_LANGUAGE, message } from "./i18n/messages.js?v=20261003.99&project=20261213.1&entry=20261213.4";
+import { createAudioPlayer } from "./audio/player.js?v=20261003.99&patch=20261012.1&rhythm=20261213.1&playback=20261213.2&release=20261213.4";
 import { songProjection } from "./audio/transport.js?v=20261003.99&rhythm=20261213.1";
 import { createPianoRollView } from "./ui/piano-roll.js?v=20261003.99";
 import { createExpressionLaneView } from "./ui/expression-lane.js?v=20261003.99";
 import { createScoreView } from "./ui/score.js?v=20261003.99&notation=20261012.2";
 import { createGuitarView } from "./ui/guitar-view.js?v=20261003.99";
 import { createGuitarTabView } from "./ui/guitar-tab.js?v=20261003.99";
-import { createDrumGridView, drumKeyboardIntent, isDrumKeyboardTarget } from "./ui/drum-grid.js?v=20261003.99&ux=20261213.1";
+import { createDrumGridView, drumKeyboardIntent, isDrumKeyboardTarget } from "./ui/drum-grid.js?v=20261003.99&ux=20261213.4";
 import { isTextEntryActiveElement, playbackFollowMode } from "./ui/roll-follow.js?v=20261003.99";
 import { percussionExpressionPatch, resolvePercussionExpression } from "./ui/percussion-expression.js?v=20261003.99";
 import { createBendCurveEditor } from "./ui/bend-editor.js";
 import { resolveSelectedAnchorGap } from "./ui/generation.js?v=20261003.99";
 import { createGenerationContext } from "./generation/context.js?v=20261003.99";
 import { createPaletteCatalog, filterPaletteEntries, isEntryAvailable } from "./ui/command-palette.js?project=20261213.1";
-import { createIdeasView } from "./ui/ideas-view.js?v=20261003.99";
+import { createIdeasView } from "./ui/ideas-view.js?v=20261003.99&entry=20261213.4";
 import { createDraftPersistence } from "./storage/draft.js?v=20261003.99&project=20261213.1";
 import { createBrowserLibrary } from "./storage/browser-library.js?v=20261003.99&project=20261213.1";
 import { readUiPreferences, writeUiPreferences } from "./storage/ui-preferences.js?v=20261003.99";
@@ -1121,6 +1121,12 @@ function renderEditorControls() {
     button.dataset.active = String(active);
   }
   byId("piano-roll-scroll").dataset.tool = state.editor.tool;
+  const empty = song.notes.length === 0;
+  const drawing = state.editor.tool === "draw";
+  writeHidden(byId("piano-roll-empty"), rollHintDismissed || !empty);
+  writeText(byId("roll-empty-hint"), translate(drawing ? "emptyRollDrawHint" : "emptyRollSelectHint"));
+  writeHidden(byId("roll-gesture-cue"), !empty || !drawing);
+  writeHidden(byId("score-empty-guide"), !empty || state.view.mode !== "score");
   const drumGrid = byId("drum-grid");
   if (drumGrid) drumGrid.dataset.tool = state.editor.tool;
   byId("paste-notes").disabled = !state.editor.canPaste;
@@ -1711,7 +1717,6 @@ function render() {
   rollView.render(song, state, null, songEndTick);
   expressionView?.render(song, state, rollView.getGeometry());
   renderExpressionControls(state);
-  byId("piano-roll-empty").hidden = rollHintDismissed || song.notes.length > 0;
   renderScoreControls(song, state);
   scoreView.render(song, state);
   renderGuitar(state);
@@ -1720,7 +1725,6 @@ function render() {
   renderInstrumentMixControls(state.mix);
   studioView?.render(song, state);
   syncHarmonyToolsVisibility();
-  byId("roll-gesture-cue").hidden = song.notes.length > 0;
 
   for (const [key, value] of pendingFields) {
     const target = copyFocusableElement(key);
@@ -2326,6 +2330,7 @@ guitarTabView = createGuitarTabView(byId("guitar-tab"), byId("guitar-tab-scroll"
 });
 drumGridView = createDrumGridView(byId("drum-grid"), {
   translate,
+  onSetTool: tool => run(() => commands.setTool(tool)),
   getZoom:() => commands.getState().editor.zoom,
   onSetZoom:value => run(() => commands.setZoom(value)),
   onOpenExpression:() => studioView?.openPanel('drum-expression'),
@@ -2964,6 +2969,11 @@ document.addEventListener("click", (event) => {
   if (target.dataset.action === "dismiss-roll-hint") {
     rollHintDismissed = true;
     byId("piano-roll-empty").hidden = true;
+  } else if (target.dataset.action === "start-score-in-roll") {
+    if (run(() => commands.setViewMode("piano-roll"))) {
+      const draw = byId("roll-tool-draw");
+      (draw.getClientRects().length ? draw : byId("piano-roll-scroll")).focus({ preventScroll: true });
+    }
   } else if (target.dataset.action === "set-view-mode") {
     const mode = target.dataset.studioView;
     if (mode && state.view.mode !== mode) run(() => commands.setViewMode(mode));

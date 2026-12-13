@@ -559,7 +559,11 @@ export function createStudioWorkspace(commands, translate, onError, {
   const workspaceHeadingRows = [rollTitleRow, scoreHeading, lyricsHeading, drumsHeading].filter(Boolean);
   const workspaceHeadingHomes = new Map(workspaceHeadingRows.map(row => [row, row.parentElement]));
   function syncWideWorkspaceHeading(mode = commands.getState().view.mode) {
+    // Moving an already placed Drum heading would blur its focused Snap/tool control.
+    const keepDrumHeading = mode === 'drums' && (wide.matches || sideDock.matches)
+      && !shortLandscape.matches && drumsHeading?.parentElement === toolbarActions;
     for (const row of workspaceHeadingRows) {
+      if (keepDrumHeading && row === drumsHeading) continue;
       if (row.parentElement === toolbarActions) {
         const home = workspaceHeadingHomes.get(row);
         home?.prepend(row);
@@ -583,6 +587,7 @@ export function createStudioWorkspace(commands, translate, onError, {
             ? [rollTitleRow, scoreHeading]
             : [rollTitleRow];
     for (const row of selectedRows.filter(Boolean)) {
+      if (keepDrumHeading && row === drumsHeading) continue;
       toolbarActions.append(row);
       if (row === rollTitleRow) {
         if (rollCollapse) toolbarActions.append(rollCollapse);
@@ -626,6 +631,11 @@ export function createStudioWorkspace(commands, translate, onError, {
       : mode === 'ideas' ? 'ideas'
         : mode === 'score' || mode === 'lyrics' || mode === 'combined' && !phone.matches ? 'notation'
           : 'edit';
+  }
+  function syncPhoneEditorTools(workspace) {
+    if (!phone.matches || shortLandscape.matches) return;
+    const home = workspace === 'edit' ? headerActions : editorSettings;
+    if (editorTools.parentElement !== home) home.prepend(editorTools);
   }
   // Panel dock milik workspace lain; Ide memakai panel Edit.
   function panelWorkspaceFor(workspace) {
@@ -993,6 +1003,7 @@ export function createStudioWorkspace(commands, translate, onError, {
       }
     }
     if (extraWide.matches) transportSettings.append(loopToggle);
+    syncPhoneEditorTools(workspaceForMode());
     syncWideWorkspaceHeading(commands.getState().view.mode);
     arrangePanelSlots();
     syncDockSlots();
@@ -1416,6 +1427,7 @@ export function createStudioWorkspace(commands, translate, onError, {
     syncGuitarZoneControls();
     syncWideWorkspaceHeading(mode);
     document.body.dataset.studioWorkspace = activeWorkspace;
+    syncPhoneEditorTools(activeWorkspace);
     // Bar kontrol Edit ikut disembunyikan setiap kali mode Ide aktif, bukan
     // hanya saat breakpoint berubah, karena mode bisa berganti kapan saja.
     coreControls.hidden = !coreControlsVisible || ideasWorkspace;
@@ -1437,12 +1449,13 @@ export function createStudioWorkspace(commands, translate, onError, {
     else scoreLayoutGroup.append(lyricsMode);
     if (shortLandscape.matches) {
       if (scoreLayoutGroup.parentElement !== scoreLayoutHome) scoreLayoutHome.append(scoreLayoutGroup);
-      if (drumsToolbar.parentElement !== drumsToolbarHome) drumsToolbarHome.append(drumsToolbar);
+      if (mode !== 'drums' && drumsToolbar.parentElement !== drumsToolbarHome) drumsToolbarHome.append(drumsToolbar);
       if (editorToolbar.parentElement !== editorToolbarHome) editorToolbarHome.append(editorToolbar);
       if (mode === 'score') toolbarActions.append(scoreLayoutGroup);
       else if (mode === 'lyrics') toolbarActions.append(lyricsMode);
-      else if (mode === 'drums') toolbarActions.append(drumsToolbar);
-      else toolbarActions.append(editorToolbar);
+      else if (mode === 'drums') {
+        if (drumsToolbar.parentElement !== toolbarActions) toolbarActions.append(drumsToolbar);
+      } else toolbarActions.append(editorToolbar);
       toolbarActions.append(projectMenu);
     } else {
       if (scoreLayoutGroup.parentElement !== scoreLayoutHome) scoreLayoutHome.append(scoreLayoutGroup);

@@ -200,6 +200,67 @@ test("tempo changes re-anchor at the old clock position before notifying the vie
   assert.equal(commands.getState().playback.currentTick, 1100);
 });
 
+test("tempo undo and redo re-anchor the actual player clock and voices once", async () => {
+  const context = new FakeAudioContext();
+  const commands = createCommands(fixture(), {
+    audioPlayerFactory: callbacks => createAudioPlayer({ ...callbacks, audioContextFactory: () => context })
+  });
+  const loop = commands.setLoop(480, 1440);
+  const position = () => commands.getState().playback.currentTick;
+  try {
+    await commands.play();
+    assert.equal(position(), 480);
+    context.currentTime = 0.0625;
+    commands.setTempo(240);
+    assert.equal(position(), 540);
+
+    context.currentTime = 0.125;
+    assert.equal(position(), 660);
+    const beforeUndo = context.oscillators.length;
+    commands.undo();
+    assert.equal(commands.getSong().timing.tempo, 120);
+    assert.equal(position(), 660);
+    context.currentTime = 0.1875;
+    assert.equal(position(), 720);
+    assert.deepEqual(context.oscillators.slice(beforeUndo).map(({ startTime, stopTime }) => [startTime, stopTime]),
+      [[0.125, 0.4375], [0.4375, 0.9375]]);
+    assert.ok(context.oscillators[beforeUndo - 1].stopTime <= 0.137);
+    const beforeRedo = context.oscillators.length;
+    commands.redo();
+    assert.equal(commands.getSong().timing.tempo, 240);
+    assert.equal(position(), 720);
+    assert.deepEqual(context.oscillators.slice(beforeRedo).map(({ startTime, stopTime }) => [startTime, stopTime]),
+      [[0.1875, 0.3125], [0.3125, 0.5625], [0.5625, 0.8125]]);
+    assert.ok(context.oscillators[beforeRedo - 1].stopTime <= 0.1995);
+
+    context.currentTime = 0.5625;
+    assert.equal(position(), 480);
+    assert.deepEqual(commands.getState().playback.loop, loop);
+    context.currentTime = 0.625;
+    commands.pause();
+    assert.equal(position(), 600);
+    const pausedVoices = context.oscillators.length;
+    commands.undo();
+    assert.equal(commands.getSong().timing.tempo, 120);
+    assert.equal(commands.getState().playback.status, "paused");
+    assert.equal(position(), 600);
+    assert.equal(context.oscillators.length, pausedVoices);
+
+    await commands.play();
+    context.currentTime = 0.75;
+    assert.equal(position(), 720);
+    commands.stop();
+    const stoppedVoices = context.oscillators.length;
+    commands.redo();
+    assert.equal(commands.getSong().timing.tempo, 240);
+    assert.equal(commands.getState().playback.status, "stopped");
+    assert.equal(position(), 0);
+    assert.equal(context.oscillators.length, stoppedVoices);
+  } finally {
+    commands.stop();
+  }
+});
+
 test("overlap projection uses latest onset then the smallest note ID and half-open durations", () => {
   const song = fixture();
   const first = song.notes[0];

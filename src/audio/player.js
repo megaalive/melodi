@@ -75,6 +75,7 @@ export function createAudioPlayer({ getSong, getMix = () => ({ channels: {} }), 
   // di 'ended'. Tidak pernah menyentuh voices transport.
   const MONITOR_MAX_VOICES = 8;
   const monitorVoices = new Map();
+  const countInClicks = new Set();
   // Nada yang ditekan sebelum context selesai berjalan. Ditahan supaya tuts
   // pertama tidak hilang, dan dibatalkan bersih bila noteOff datang duluan.
   const pendingNotes = new Map();
@@ -184,7 +185,7 @@ export function createAudioPlayer({ getSong, getMix = () => ({ channels: {} }), 
     return noiseBuffer;
   }
 
-  function scheduleClick(atTime, accent) {
+  function scheduleCountInClick(atTime, accent) {
     const audioContext = ensureContext();
     // Context yang belum running dijadwalkan lewat prime() sebelum squeeze
     // ini dipanggil, jadi klik tidak pernah hilang diam-diam.
@@ -201,14 +202,30 @@ export function createAudioPlayer({ getSong, getMix = () => ({ channels: {} }), 
     source.connect(filter);
     filter.connect(envelope);
     envelope.connect(masterGain);
-    source.addEventListener("ended", () => {
+    const disconnect = () => {
+      if (!countInClicks.delete(cancel)) return;
       try { source.disconnect(); } catch {}
       try { filter.disconnect(); } catch {}
       try { envelope.disconnect(); } catch {}
-    }, { once: true });
-    source.start(atTime);
-    source.stop(atTime + 0.07);
+    };
+    const cancel = () => {
+      try { source.stop(audioContext.currentTime); } catch {}
+      disconnect();
+    };
+    source.addEventListener("ended", disconnect, { once: true });
+    countInClicks.add(cancel);
+    try {
+      source.start(atTime);
+      source.stop(atTime + 0.07);
+    } catch (error) {
+      cancel();
+      throw error;
+    }
     return true;
+  }
+
+  function cancelCountInClicks() {
+    for (const cancel of countInClicks) cancel();
   }
 
   /** Bunyikan satu nada monitor pada currentTime context yang sudah berjalan. */
@@ -305,6 +322,7 @@ export function createAudioPlayer({ getSong, getMix = () => ({ channels: {} }), 
   }
 
   function onContextStateChange() {
+    if (context?.state === "closed") cancelCountInClicks();
     if (playing && context && context.state !== "running") {
       const tick = positionAt();
       halt(tick);
@@ -902,7 +920,9 @@ function currentCycle(tick) {
     seek(tick, options) { reanchor(tick, options.tempo, options.loop, options.playing); },
     updateTempo(nextTempo, tick, shouldPlay) { reanchor(tick, nextTempo, loop, shouldPlay); },
     updateLoop(nextLoop, tick, shouldPlay) { reanchor(tick, tempo, nextLoop, shouldPlay); },
-    songChanged(tick, nextLoop = loop) { reanchor(wrapLoopTick(tick, nextLoop), tempo, nextLoop, playing); },
+    songChanged(tick, nextLoop = loop, nextTempo = tempo) {
+      reanchor(wrapLoopTick(tick, nextLoop), nextTempo, nextLoop, playing);
+    },
     mixChanged(tick, nextLoop = loop) { reanchor(wrapLoopTick(tick, nextLoop), tempo, nextLoop, playing); },
     playPreview,
     now() {
@@ -954,8 +974,9 @@ function currentCycle(tick) {
     },
     prime,
     click(atTime, accent) {
-      return scheduleClick(atTime, accent);
+      return scheduleCountInClick(atTime, accent);
     },
+    cancelCountInClicks,
     getDebugState() {
       return { voices: voices.size, scheduled: scheduled.size, playing, tempo, loop: { ...loop }, anchor: { ...anchor } };
     },
