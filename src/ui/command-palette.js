@@ -23,12 +23,12 @@ function entry(id, group, labelKey, keywords, perform) {
 /**
  * Katalog aksi. `keywords` ditulis dalam dua bahasa supaya pencarian tetap
  * bekerja saat user mengetik istilah yang tidak sedang ditampilkan.
- * `perform` menerima ctx = { commands, byId, run, translate }.
+ * `perform` menerima ctx = { commands, requestNewSong, byId, run, translate }.
  */
 export function createPaletteCatalog() {
   return [
     entry("song.new", "song", "paletteNewIdea", { id: ["baru", "new", "ide", "idea"], en: ["new", "idea", "blank"] }, (ctx) => {
-      ctx.byId("new-idea").click();
+      ctx.runAsync(ctx.requestNewSong);
     }),
     entry("song.undo", "song", "paletteUndo", { id: ["batal", "undo", "kembali"], en: ["undo", "revert", "back"] }, (ctx) => {
       ctx.run(() => ctx.commands.undo(), "editUndone");

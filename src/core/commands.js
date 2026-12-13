@@ -1,8 +1,8 @@
-import { canonicalSongEndTick, barRangeAtTick, chordSnapTicks } from "./timeline.js?v=20261003.99";
+import { automaticLoopEndTick, barRangeAtTick, chordSnapTicks } from "./timeline.js?v=20261003.99&rhythm=20261213.1";
 import { cloneData, createBlankSong, createId, createSong, MelodiError, SUPPORTED_CHORD_QUALITIES } from "./model.js?v=20261003.99";
 import { DEFAULT_EDITOR_TOOL, DEFAULT_ROLL_ZOOM, DEFAULT_SNAP, EDITOR_TOOLS, MAX_ROLL_ZOOM, MIN_ROLL_ZOOM, SNAP_TICKS } from "./editor.js";
-import { createAgentSnapshot } from "./snapshot.js?v=20261003.99";
-import { projectPlaybackState, validateLoop, validateTempo, validateTick, wrapLoopTick } from "../audio/transport.js?v=20261003.99";
+import { createAgentSnapshot } from "./snapshot.js?v=20261003.99&project=20261213.1";
+import { projectPlaybackState, validateLoop, validateTempo, validateTick, wrapLoopTick } from "../audio/transport.js?v=20261003.99&rhythm=20261213.1";
 import { createGenerationContext } from "../generation/context.js";
 import { generateGap as generateGapCandidates } from "../generation/generator.js";
 import { ideaDevelop } from "../generation/ideas.js?v=20261003.99";
@@ -123,7 +123,7 @@ export function createCommands(initialSong, {
   let lastAcceptedNoteIds = [];
   let selectedChordId = null;
   let harmonyRange = null;
-  const songEndTick = () => canonicalSongEndTick(song);
+  const defaultLoopEndTick = () => automaticLoopEndTick(song);
 
   function effectiveHarmonyRange() {
     if (selection && selection.endTick > selection.startTick) {
@@ -190,7 +190,7 @@ export function createCommands(initialSong, {
     currentTick: 0,
     currentNoteId: null,
     currentSectionId: null,
-    loop: { enabled: true, startTick: 0, endTick: Math.max(1, songEndTick()) }
+    loop: { enabled: true, startTick: 0, endTick: defaultLoopEndTick() }
   };
   let loopRangeMode = "auto";
   let activeNoteSuppressed = true;
@@ -200,7 +200,7 @@ export function createCommands(initialSong, {
   function syncAutomaticLoopRange() {
     if (loopRangeMode !== "auto") return false;
     const nextStartTick = 0;
-    const nextEndTick = Math.max(1, songEndTick());
+    const nextEndTick = defaultLoopEndTick();
     if (playback.loop.startTick === nextStartTick && playback.loop.endTick === nextEndTick) return false;
     playback.loop = { ...playback.loop, startTick: nextStartTick, endTick: nextEndTick };
     return true;
@@ -604,7 +604,7 @@ export function createCommands(initialSong, {
     loopRangeMode = "auto";
     playback.status = "stopped";
     activeNoteSuppressed = true;
-    playback.loop = { enabled: true, startTick: 0, endTick: Math.max(1, songEndTick()) };
+    playback.loop = { enabled: true, startTick: 0, endTick: defaultLoopEndTick() };
     setPlaybackPosition(0);
     if (clearHistory) {
       undoStack = [];
@@ -1073,7 +1073,7 @@ export function createCommands(initialSong, {
       playback.loop = {
         ...playback.loop,
         startTick: 0,
-        endTick: Math.max(1, songEndTick())
+        endTick: defaultLoopEndTick()
       };
       playback.status = "stopped";
       activeNoteSuppressed = true;
@@ -1098,6 +1098,7 @@ export function createCommands(initialSong, {
     },
     setTempo(tempo) {
       validateTempo(tempo);
+      if (tempo === song.timing.tempo) return tempo;
       clearAuditionState();
       commit((candidate) => { candidate.timing.tempo = tempo; }, () => {
         // Sample the old tempo clock and re-anchor before the view renders. Rendering
@@ -1132,7 +1133,7 @@ export function createCommands(initialSong, {
       playback.loop = {
         ...playback.loop,
         startTick: 0,
-        endTick: Math.max(1, songEndTick())
+        endTick: defaultLoopEndTick()
       };
       const position = tick >= playback.loop.endTick ? playback.loop.startTick : Math.max(playback.loop.startTick, tick);
       playRequest += 1;
@@ -1189,8 +1190,7 @@ export function createCommands(initialSong, {
         }
         target.events.push(hit);
         target.events.sort((left, right) => left.startTick - right.startTick || left.pieceId.localeCompare(right.pieceId));
-      });
-      syncAutomaticLoopRange();
+      }, refreshPlaybackSong);
       return { trackId, hit: cloneData(hit) };
     },
     applyDrumGroovePreset(presetId = "pop") {
@@ -1201,7 +1201,10 @@ export function createCommands(initialSong, {
       const startTick = playback.loop.enabled
         ? playback.loop.startTick
         : Math.floor(playback.currentTick / barTicks) * barTicks;
-      const endTick = playback.loop.enabled ? playback.loop.endTick : startTick + barTicks;
+      const blankAutomaticRange = loopRangeMode === "auto" && playback.loop.endTick === 1
+        && !song.notes.length && !song.chords.length;
+      const endTick = playback.loop.enabled && !blankAutomaticRange
+        ? playback.loop.endTick : startTick + barTicks;
       const barCount = Math.min(32, Math.ceil((endTick - startTick) / barTicks));
       const hatStep = denominator === 8 ? beatTicks : beatTicks / 2;
       const kickBeats = numerator === 6 && denominator === 8
@@ -1242,8 +1245,7 @@ export function createCommands(initialSong, {
         }
         track.events.push(...hits);
         track.events.sort((left, right) => left.startTick - right.startTick || left.pieceId.localeCompare(right.pieceId));
-      });
-      syncAutomaticLoopRange();
+      }, refreshPlaybackSong);
       return { presetId, trackId, addedCount: hits.length, totalCount: (existingTrack?.events.length ?? 0) + hits.length };
     },
     updatePercussionHit(trackId, hitId, patch) {
@@ -1262,8 +1264,7 @@ export function createCommands(initialSong, {
         }
         candidate.tracks.find((item) => item.id === trackId).events
           .sort((left, right) => left.startTick - right.startTick || left.pieceId.localeCompare(right.pieceId));
-      });
-      syncAutomaticLoopRange();
+      }, refreshPlaybackSong);
       return cloneData(song.tracks.find((item) => item.id === trackId).events.find((item) => item.id === hitId));
     },
     deletePercussionHit(trackId, hitId) {
@@ -1841,6 +1842,21 @@ saveIdea({ notes, title = null, source = "take" } = {}) {
       const result = await browserLibrary.saveBrowserSong(candidate);
       if (result?.ok && song.id === candidate.id) changeSongTitle(candidate.title);
       return result;
+    },
+    async saveBrowserSongCopy(titleInput = song.title) {
+      if (!browserLibrary?.saveBrowserSong) return { ok: false, status: "unavailable", error: "unavailable" };
+      if (typeof titleInput !== "string" || !titleInput.trim()) {
+        return { ok: false, status: "invalid-title", error: "invalid-title" };
+      }
+      let candidate;
+      try {
+        const id = idFactory();
+        if (id === song.id) return { ok: false, status: "already-exists", error: "already-exists" };
+        candidate = createSong({ ...cloneData(song), id, title: titleInput.trim() });
+      } catch {
+        return { ok: false, status: "invalid-song", error: "invalid-song" };
+      }
+      return browserLibrary.saveBrowserSong(candidate, { createOnly: true });
     },
     async openBrowserSong(id) {
       if (!browserLibrary?.openBrowserSong) return { ok: false, status: "unavailable", error: "unavailable" };

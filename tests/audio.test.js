@@ -374,6 +374,35 @@ test("percussion scheduler repeats hits inside an enabled loop and ignores hits 
   assert.equal(events.some((event) => event.hit.id === "outside-loop"), false);
 });
 
+test("percussion range is half-open in one-shot and loop modes, unlike lookahead", () => {
+  const song = fixture();
+  song.tracks.push({
+    id: "drums-boundary", kind: "percussion", role: "rhythm", kitId: "gm-standard",
+    events: [
+      { id: "kick-at-start", pieceId: "kick", startTick: 0, velocity: 100, articulation: "normal" },
+      { id: "hat-at-lookahead", pieceId: "closed-hi-hat", startTick: 240, velocity: 90, articulation: "normal" },
+      { id: "snare-at-end", pieceId: "snare", startTick: 480, velocity: 100, articulation: "normal" }
+    ]
+  });
+  const options = { audioNow: 0, anchorAudioTime: 0, anchorTick: 0, tempo: 120, lookAheadSeconds: 0.5 };
+  const plan = (enabled, startTick, endTick, lookAheadSeconds = 0.5) => planPercussionEvents(song, {
+    ...options, lookAheadSeconds, loop: { enabled, startTick, endTick }
+  }).map((event) => [event.hit.id, event.cycle, event.startTime]);
+  assert.deepEqual(plan(false, 0, 480), [
+    ["kick-at-start", 0, 0], ["hat-at-lookahead", 0, 0.25]
+  ]);
+  assert.deepEqual(plan(true, 0, 480), [
+    ["kick-at-start", 0, 0], ["hat-at-lookahead", 0, 0.25], ["kick-at-start", 1, 0.5]
+  ]);
+  assert.deepEqual(plan(false, 0, 480, 0.25), [
+    ["kick-at-start", 0, 0], ["hat-at-lookahead", 0, 0.25]
+  ]);
+  // Crossing the pre-roll/loop boundary admits the loop-start hit once.
+  assert.deepEqual(plan(true, 240, 480), [
+    ["kick-at-start", 0, 0], ["hat-at-lookahead", 0, 0.25], ["hat-at-lookahead", 1, 0.5]
+  ]);
+});
+
 test("percussion voice specs honor velocity, articulation, pan, tuning, and choke", () => {
   const open = percussionVoiceSpec("gm-standard", {
     pieceId: "open-hi-hat",

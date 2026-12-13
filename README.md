@@ -15,7 +15,7 @@ Serve this directory with any static HTTP server and open its `index.html`. For 
 
 ## GitHub Pages
 
-GitHub Pages publishes the repository root from the `main` branch at [megaalive.github.io/melodi](https://megaalive.github.io/melodi/). This static site has no build step or custom Pages workflow; GitHub's built-in branch deployment publishes `main` after a merge. To verify a deployment, compare the live page's `meta[name="melodi-build"]` value and asset `?v=` tokens with `index.html` and the stylesheet imports.
+GitHub Pages publishes the repository root from the `main` branch at [megaalive.github.io/melodi](https://megaalive.github.io/melodi/). This static site has no build step or custom Pages workflow; GitHub's built-in branch deployment publishes `main` after a merge. To verify a deployment, compare the live page's `meta[name="melodi-build"]` value and asset `?v=` tokens with `index.html` and the stylesheet imports. Check the complete asset query, including targeted cache keys used by smaller updates.
 
 ## Studio workspace
 
@@ -78,13 +78,16 @@ window.melodi.commands.clearGeneration()
 
 ## Project files
 
-Use **Save file** to download the canonical project as `.melodi.json`, and **Open file** to load it back into Melodi. The file is versioned through `schemaVersion` and stores the canonical music project, including timing, key/scale, sections, phrases, notes, pitch bend, lyrics mappings, and chords. Playback/editor runtime state is intentionally not stored.
+In the project menu, **Save song** updates the current project's entry in this browser's library. **Save a copy…** creates a separate library entry with its own project ID and keeps the current project open. Use **Open from Browser…** to start editing that copy.
+
+Use **Save file** to download the canonical project as `.melodi.json`, and **Open file** to load it back into Melodi after confirming the replacement. The file is versioned through `schemaVersion` and stores the canonical music project, including timing, key/scale, sections, phrases, notes, pitch bend, lyrics mappings, and chords. Playback/editor runtime state is intentionally not stored.
 
 Browser agents can use:
 
 ```js
 const text = window.melodi.commands.exportProject();
 window.melodi.commands.importProject(text);
+await window.melodi.commands.saveBrowserSongCopy("A separate version");
 ```
 
 ## Share URL
@@ -143,7 +146,7 @@ All typography comes from six steps, `--text-2xs` through `--text-xl`. This repl
 
 ## Layout
 
-The three workspace tabs—Edit, Not, and Irama—are the primary navigation. From 90rem, all eight project actions appear with text labels in a Proyek group on a thin workspace row: New, Examples, Open from browser, Save, Save As, Open file, Save file, and Share. The extra project popover is hidden. Between 68rem and 90rem, New, Open file, Save file, and Share are labelled direct buttons; Proyek contains the remaining actions. Language, theme, Command Palette, Undo, and Redo keep their existing header or transport homes.
+The three workspace tabs—Edit, Not, and Irama—are the primary navigation. From 90rem, all eight project actions appear with text labels in a Proyek group on a thin workspace row: New, Examples, Open from browser, Save, Save a copy, Open file, Save file, and Share. The extra project popover is hidden. From 68rem to below 90rem, New, Open file, Save file, and Share stay visible on the workspace row without truncating their labels; the Proyek menu contains the remaining actions. Language, theme, Command Palette, Undo, and Redo keep their existing header or transport homes.
 
 Desktop and tablet layouts have a compact strip outside the dock for the existing Select/Draw, Snap/Zoom, seek, loop-range, and Melody/Harmony/Bass mix controls. Edit also has Add Chord, Generate anchor actions, and Generate there. Seek and loop-range forms themselves move into that strip; exact Add Note and Select Range forms remain in Alat. On phones the fixed bottom dock combines transport, workspace navigation, and direct panel entries; editor settings and detailed forms use the existing sheets. Short landscape puts the editor and panel entries beside the bottom transport. Tempo and Loop retain their transport controls.
 

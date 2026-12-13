@@ -240,3 +240,76 @@ test("wide default exposes routine project, language, palette, history, and foll
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test("localized project labels fit without blocking transport at desktop breakpoints", async () => {
+  const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const language of ["id", "en"]) {
+      const page = await browser.newPage({ viewport: { width: 1363, height: 936 } });
+      try {
+        await page.goto(url);
+        await page.waitForFunction(() => Boolean(window.melodi?.commands));
+        await page.selectOption("#language", language);
+        for (const [width, directCount] of [[1363, 4], [1088, 4], [1439, 4], [1440, 8], [1087, 0]]) {
+          await page.setViewportSize({ width, height: 936 });
+          await page.waitForFunction(count =>
+            document.querySelectorAll(".desktop-project-actions button").length === count, directCount);
+          for (const mode of ["ideas", "piano-roll", "score", "drums"]) {
+            await page.evaluate(mode => window.melodi.commands.setViewMode(mode), mode);
+            const controls = await page.evaluate(() => [...document.querySelectorAll(
+              ".desktop-project-actions button, .page-header #play, .page-header #stop"
+            )].map(button => {
+              const rect = button.getBoundingClientRect();
+              const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+              return {
+                label: button.textContent.trim(),
+                project: Boolean(button.closest(".desktop-project-actions")),
+                fits: button.scrollWidth <= button.clientWidth,
+                reachable: rect.left >= 0 && rect.right <= innerWidth && button.contains(hit),
+              };
+            }));
+            const context = `${language}, ${width}px, ${mode}`;
+            assert.equal(controls.length, directCount + 2, context);
+            for (const control of controls) {
+              assert.ok(control.reachable, `${context}: ${control.label} is covered or off-screen`);
+              if (control.project) {
+                assert.ok(control.label, `${context}: project button needs a visible label`);
+                assert.ok(control.fits, `${context}: ${control.label} is clipped`);
+              }
+            }
+          }
+        }
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("Ideas survives resizing across desktop dock tiers", async () => {
+  const { server, url } = await startAuditServer({ port: 0 });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1050 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(url);
+    await page.waitForFunction(() => document.body.dataset.studioWorkspace === "ideas");
+    for (const [width, height, directCount] of [[1088, 936, 4], [1600, 1050, 8]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(count =>
+        document.querySelectorAll(".studio-toolbar-actions .desktop-project-actions button").length === count, directCount);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await page.locator("body").getAttribute("data-studio-workspace"), "ideas");
+      assert.equal(await page.locator("#ideas-record").isVisible(), true);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

@@ -107,7 +107,11 @@ function runTransaction(database, mode, operation) {
   });
 }
 
-export function createBrowserLibrary({ indexedDB = globalThis.indexedDB, now = () => Date.now() } = {}) {
+function safeIndexedDB() {
+  try { return globalThis.indexedDB ?? null; } catch { return null; }
+}
+
+export function createBrowserLibrary({ indexedDB = safeIndexedDB(), now = () => Date.now() } = {}) {
   let databasePromise = null;
 
   function getDatabase() {
@@ -198,7 +202,7 @@ export function createBrowserLibrary({ indexedDB = globalThis.indexedDB, now = (
     }
   }
 
-  async function saveBrowserSong(songInput) {
+  async function saveBrowserSong(songInput, { createOnly = false } = {}) {
     let project;
     let song;
     try {
@@ -223,6 +227,7 @@ export function createBrowserLibrary({ indexedDB = globalThis.indexedDB, now = (
               createdAt = isoTime(currentMilliseconds);
               updatedMilliseconds = currentMilliseconds;
             } else {
+              if (createOnly) fail("already-exists");
               const parsedExisting = readStoredRecord(existing);
               createdAt = parsedExisting.createdAt;
               updatedMilliseconds = Math.max(currentMilliseconds, Date.parse(parsedExisting.updatedAt) + 1);

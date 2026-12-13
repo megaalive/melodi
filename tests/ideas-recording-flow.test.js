@@ -178,6 +178,7 @@ test("teks spanduk merekam tersedia dalam bahasa Indonesia dan Inggris", () => {
   }
   assert.match(messages, /ideasRecordingBanner: "Merekam - mainkan nada, lalu tekan Berhenti/);
   assert.match(messages, /ideasRecordingBanner: "Recording - play notes, then press Stop/);
+  assert.match(messages, /ideasEmptyStepOne: "Tekan Rekam, lalu mainkan nada.*tuts di layar.*keyboard/);
 });
 
 const AUTO_STOP_WAIT_MS = 60;

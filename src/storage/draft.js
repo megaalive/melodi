@@ -23,6 +23,12 @@ export function createDraftPersistence({
     try { onStatus(status); } catch {}
   }
 
+  function clearPending() {
+    if (timer !== null) clearTimer(timer);
+    timer = null;
+    pendingSerialized = null;
+  }
+
   function savePending() {
     timer = null;
     const serialized = pendingSerialized;
@@ -64,7 +70,11 @@ export function createDraftPersistence({
         report("save-failed");
         return false;
       }
-      if (serialized === lastSavedSerialized || serialized === pendingSerialized) return true;
+      if (serialized === lastSavedSerialized) {
+        clearPending();
+        return true;
+      }
+      if (serialized === pendingSerialized) return true;
       if (timer !== null) clearTimer(timer);
       pendingSerialized = serialized;
       timer = setTimer(savePending, delayMs);
@@ -75,10 +85,6 @@ export function createDraftPersistence({
       if (timer === null && pendingSerialized === null) return true;
       return savePending();
     },
-    cancel() {
-      if (timer !== null) clearTimer(timer);
-      timer = null;
-      pendingSerialized = null;
-    }
+    cancel: clearPending
   });
 }

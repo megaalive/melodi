@@ -165,3 +165,33 @@ test("setiap varian tombol tetap kontras di light dan dark pada normal, hover, d
   }
   assert.deepEqual(failures, [], `kontras tombol di bawah ${MINIMUM_RATIO}:1\n${failures.join("\n")}`);
 });
+
+test("Ideas Record and Stop remain readable in both themes", async () => {
+  const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
+  const browser = await chromium.launch({ headless: true });
+  const failures = [];
+  try {
+    for (const theme of ["light", "dark"]) {
+      const page = await browser.newPage({ viewport: { width: 1363, height: 936 } });
+      try {
+        await page.goto(url);
+        await page.waitForFunction(() => Boolean(window.melodi?.commands));
+        await page.selectOption("#theme", theme);
+        await page.waitForFunction(theme => document.documentElement.dataset.theme === theme, theme);
+        const record = page.locator("#ideas-record");
+        await measureStates(page, `${theme} Record`, "#ideas-record", failures);
+        await record.click();
+        await page.waitForFunction(() => document.querySelector("#ideas-record").dataset.state === "stop");
+        await page.mouse.move(2, 2);
+        await measureStates(page, `${theme} Stop`, "#ideas-record", failures);
+        await record.click();
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+  assert.deepEqual(failures, [], `kontras tombol di bawah ${MINIMUM_RATIO}:1\n${failures.join("\n")}`);
+});

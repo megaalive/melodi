@@ -170,6 +170,32 @@ function library(indexedDB, milliseconds = () => 1_000) {
   return createBrowserLibrary({ indexedDB, now: milliseconds });
 }
 
+test("a denied ambient IndexedDB falls back to unavailable without ignoring explicit injection", async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  let ambientReads = 0;
+  let unavailable, explicitlyDisabled, injected;
+  try {
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      get() {
+        ambientReads += 1;
+        throw new DOMException("IndexedDB denied", "SecurityError");
+      }
+    });
+    unavailable = createBrowserLibrary();
+    explicitlyDisabled = createBrowserLibrary({ indexedDB: null });
+    injected = library(new FakeIndexedDB());
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "indexedDB", previous);
+    else delete globalThis.indexedDB;
+  }
+  assert.equal(ambientReads, 1);
+  const expected = { ok: false, status: "unavailable", error: "unavailable", songs: [] };
+  assert.deepEqual(await unavailable.listBrowserSongs(), expected);
+  assert.deepEqual(await explicitlyDisabled.listBrowserSongs(), expected);
+  assert.deepEqual(await injected.listBrowserSongs(), { ok: true, status: "ok", songs: [] });
+});
+
 test("save writes canonical project, stable ID, and createdAt-preserving increasing updates", async () => {
   const indexedDB = new FakeIndexedDB();
   let now = 1_000;
@@ -198,6 +224,18 @@ test("save writes canonical project, stable ID, and createdAt-preserving increas
   assert.equal(overwritten.createdAt, stored.createdAt);
   assert.equal(Date.parse(overwritten.updatedAt), Date.parse(stored.updatedAt) + 1);
   assert.deepEqual(deserializeProject(overwritten.project), changed);
+});
+
+test("create-only save never replaces an existing browser song", async () => {
+  const indexedDB = new FakeIndexedDB();
+  const browserLibrary = library(indexedDB);
+  const original = fixture("Original");
+  assert.equal((await browserLibrary.saveBrowserSong(original, { createOnly: true })).ok, true);
+  const before = await browserLibrary.openBrowserSong(original.id);
+
+  const collision = await browserLibrary.saveBrowserSong({ ...original, title: "Collision" }, { createOnly: true });
+  assert.deepEqual(collision, { ok: false, status: "already-exists", error: "already-exists" });
+  assert.deepEqual(await browserLibrary.openBrowserSong(original.id), before);
 });
 
 test("list sorts newest first, open returns a canonical song, and delete handles missing IDs", async () => {

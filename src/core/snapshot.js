@@ -69,6 +69,7 @@ const AVAILABLE_ACTIONS = Object.freeze([
   "loadSong",
   "listBrowserSongs",
   "saveBrowserSong",
+  "saveBrowserSongCopy",
   "openBrowserSong",
   "deleteBrowserSong",
   "generateGap",
