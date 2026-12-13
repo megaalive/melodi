@@ -73,7 +73,7 @@ test("the app passes its canonical note-and-percussion range decision to both ro
   const timeline = readFileSync(resolve("src/core/timeline.js"), "utf8");
   assert.match(timeline, /track\.kind !== "percussion"/);
   assert.match(timeline, /chord.startTick \+ chord.durationTicks/);
-  assert.match(app, /const customPlaybackRange = playback\.loop\.startTick !== 0 \|\| playback\.loop\.endTick !== songEndTick/);
+  assert.match(app, /const customPlaybackRange = playback\.loop\.startTick !== 0 \|\| playback\.loop\.endTick !== automaticLoopEndTick\(song, songEndTick\)/);
   assert.match(app, /playbackFollowMode\(follow\)/);
   assert.match(app, /isTextEntryActiveElement\(document\.activeElement\)/);
   assert.match(app, /rollView\?\.updatePlayback\(playback, \{ followMode, songEndTick \}\)/);

@@ -510,7 +510,7 @@ test('responsive panel triggers and dock destinations cover desktop, medium, and
         assert.equal(setup.nodes.get('.studio-more').hidden, true);
         assert.equal(setup.nodes.get('.project-menu').parent, setup.nodes.get('.header-actions'));
         assert.equal(setup.nodes.get('.header-controls').parent, setup.nodes.get('.header-actions'));
-        assert.equal(setup.nodes.get('.header-actions').children.find(node => node.className === 'desktop-project-actions')?.parent, setup.nodes.get('.header-actions'));
+        assert.equal(setup.nodes.get('.studio-toolbar-actions').children.find(node => node.className === 'desktop-project-actions')?.parent, setup.nodes.get('.studio-toolbar-actions'));
         assert.equal(setup.nodes.get('.project-menu').querySelector('summary').querySelector('[data-copy]').dataset.copy, 'projectActionsHeading');
         assert.equal(setup.nodes.get('.transport-dock').parent, setup.nodes.get('.page-header'));
         assert.equal(setup.nodes.get('.follow-mode-control').parent, setup.createdNodes.find(node => node.id === 'studio-core-controls'));
@@ -592,9 +592,9 @@ test('Project actions switch from four direct plus four menu actions to eight di
       const commands = createCommands(createBlankSong());
       const workspace = createStudioWorkspace(commands, key => key, error => { throw error; });
       workspace.render(commands.getSong(), commands.getState(), false);
-      const actionGroup = [...setup.nodes.get('.header-actions').children, ...setup.nodes.get('.studio-toolbar-actions').children]
+      const actionGroup = setup.nodes.get('.studio-toolbar-actions').children
         .find(node => node.className === 'desktop-project-actions');
-      assert.equal(actionGroup.parent, extraWide ? setup.nodes.get('.studio-toolbar-actions') : setup.nodes.get('.header-actions'));
+      assert.ok(actionGroup, 'the workspace toolbar owns the direct Project controls');
       const directActions = actionGroup.children.filter(node => node.dataset.action).map(node => node.dataset.action);
       const menuActions = setup.nodes.get('.project-menu-section').children.map(node => node.dataset.action);
       assert.equal(directActions.length, directCount);

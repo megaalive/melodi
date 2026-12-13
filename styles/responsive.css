@@ -1227,12 +1227,6 @@
   .studio .page-header .follow-mode-control{gap:var(--space-1);white-space:nowrap;font-size:var(--text-xs);}
   .studio .page-header .studio-more > summary{min-height:30px;padding:var(--space-1) var(--space-1);font-size:var(--text-xs);}
   .studio .page-header > .header-actions{order:4;display:flex;flex:0 1 auto;align-items:center;flex-wrap:nowrap;gap:var(--space-1);min-width:0;margin-left:0;}
-  .studio .header-actions .desktop-project-actions{display:flex;flex:1 1 auto;align-items:center;gap:var(--space-1);min-width:0;}
-  .studio .desktop-project-actions-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
-  /* flex-shrink + overflow:hidden: saat font lebih lebar, label tombol Proyek
-     dipadatkan di dalam tombolnya sendiri, bukan menimpa transport dock. */
-  .studio .header-actions .desktop-project-actions button{display:inline-flex;flex:0 1 auto;align-items:center;justify-content:center;gap:var(--space-1);width:auto;min-width:0;height:32px;min-height:32px;padding:var(--space-1) var(--space-1);white-space:nowrap;font-size:var(--text-xs);overflow:hidden;}
-  .studio .header-actions .desktop-project-actions button::before{font-size:var(--text-md);line-height:1;}
   .studio .desktop-project-actions [data-action="new-song"]::before{content:"+";}
   .studio .desktop-project-actions [data-action="show-examples"]::before{content:"☆";}
   .studio .desktop-project-actions [data-action="show-browser-library"]::before{content:"▤";}
@@ -1254,8 +1248,8 @@
   .studio #view-controls{display:flex !important;align-items:center;height:32px;min-height:32px;}
   .studio .studio-toolbar-actions{flex:1 1 auto;min-width:0;gap:var(--space-2);}
   .studio .studio-toolbar-actions > .desktop-project-actions{display:flex;flex:0 0 auto;align-items:center;gap:var(--space-1);white-space:nowrap;}
-  .studio .studio-toolbar-actions .desktop-project-actions-label{position:static;width:auto;height:auto;overflow:visible;clip-path:none;color:var(--text-muted);font-size:var(--text-xs);font-weight:650;}
-  .studio .studio-toolbar-actions .desktop-project-actions button{display:inline-flex;flex:0 0 auto;align-items:center;gap:var(--space-1);width:auto;min-width:0;height:28px;min-height:28px;padding:var(--space-1) var(--space-1);white-space:nowrap;font-size:var(--text-xs);}
+  .studio .studio-toolbar-actions .desktop-project-actions-label{color:var(--text-muted);font-size:var(--text-xs);font-weight:650;}
+  .studio .studio-toolbar-actions .desktop-project-actions button{display:inline-flex;flex:0 0 auto;align-items:center;gap:var(--space-1);width:auto;height:28px;min-height:28px;padding:var(--space-1) var(--space-1);white-space:nowrap;font-size:var(--text-xs);}
   .studio .studio-toolbar-actions > .studio-more{margin-left:auto;}
   .studio .page-header .mobile-panel-trigger{display:inline-flex;}
   .studio #piano-roll-collapse{display:inline-flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:center;width:auto;min-width:104px;min-height:34px;gap:var(--space-1);padding:var(--space-1) var(--space-2);white-space:nowrap;}

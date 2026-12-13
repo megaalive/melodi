@@ -91,6 +91,32 @@ test("valid saved draft restores through validation and does not trigger a resto
   assert.equal(storage.writes.length, 0);
 });
 
+test("undo to the stored draft cancels the superseded write on timer and pagehide flush", () => {
+  const song = fixture();
+  const saved = serializeProject(song);
+  const storage = memoryStorage(saved);
+  const timers = fakeTimers();
+  const persistence = draftStore(storage, timers);
+  const commands = createCommands(persistence.load().song, {
+    onChange(change) {
+      if (change.kind === "song") persistence.schedule(commands.getSong());
+    }
+  });
+
+  commands.setLyrics("This edit is undone before the debounce");
+  assert.equal(timers.pending.size, 1);
+  commands.undo();
+  assert.equal(timers.runNext(), false);
+  assert.equal(persistence.flush(), true);
+  assert.deepEqual(storage.writes, []);
+  assert.equal(storage.getItem(DRAFT_STORAGE_KEY), saved);
+
+  commands.redo();
+  assert.equal(timers.runNext(), true);
+  assert.equal(storage.writes.length, 1);
+  assert.equal(JSON.parse(storage.writes[0][1]).song.lyrics.rawText, "This edit is undone before the debounce");
+});
+
 test("corrupt or unsupported drafts fail safely and storage errors do not escape", () => {
   const timers = fakeTimers();
   const corrupt = draftStore(memoryStorage("{"), timers);

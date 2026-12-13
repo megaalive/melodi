@@ -527,7 +527,8 @@ export function createDrumGridView(root, {
   });
 
   function render(song, state = {}, songEndTick = drumGridEndTick(song)) {
-    currentTouchSized = typeof matchMedia === 'function' && matchMedia('(pointer: coarse), (max-width: 1024px)').matches;
+    // Match the 44px cell rules in responsive.css.
+    currentTouchSized = typeof matchMedia === 'function' && matchMedia('(pointer: coarse), (width < 68rem)').matches;
     currentZoom = Number.isFinite(state.editor?.zoom) ? state.editor.zoom : 1;
     const projection = projectDrumGrid(song, {
       snap: state.editor?.snap ?? "1/8",

@@ -242,8 +242,12 @@ export function planPercussionEvents(song, {
     candidates.push({ key, track, hit, cycle, startTime });
   }
 
-  function addRange(startIndex, endIndex, cycle, shift) {
-    for (let index = startIndex; index < endIndex; index += 1) {
+  function addWindow(from, through, exclusiveEnd, cycle, shift) {
+    if (through < from) return;
+    // Hit ticks are integers: include the lookahead boundary, but not the
+    // next range's first tick. Using epsilon loses this distinction at large ticks.
+    const end = Math.min(exclusiveEnd, Math.floor(through) + 1);
+    for (let index = lowerBound(starts, from), endIndex = lowerBound(starts, end); index < endIndex; index += 1) {
       const { track, hit } = hits[index];
       add(track, hit, cycle, hit.startTick + shift);
     }
@@ -253,25 +257,21 @@ export function planPercussionEvents(song, {
     const rangeStart = loop?.startTick ?? 0;
     const rangeEnd = loop?.endTick ?? Number.POSITIVE_INFINITY;
     const from = Math.max(rangeStart, rawNow - 1e-9);
-    const to = Math.min(rangeEnd, rawEnd);
-    if (to >= from) addRange(lowerBound(starts, from), lowerBound(starts, to + 1e-9), 0, 0);
+    addWindow(from, rawEnd, rangeEnd, 0, 0);
   } else {
     const length = loop.endTick - loop.startTick;
     const currentCycle = Math.max(0, Math.floor((rawNow - loop.startTick) / length));
 
     if (anchorTick < loop.startTick && rawNow < loop.startTick) {
       const from = Math.max(anchorTick, loop.startTick - length);
-      const to = Math.min(loop.startTick, rawEnd);
-      if (to >= from) addRange(lowerBound(starts, from), lowerBound(starts, to + 1e-9), 0, 0);
+      addWindow(from, rawEnd, loop.startTick, 0, 0);
     }
 
     const lastCycle = Math.max(currentCycle, Math.floor((rawEnd - loop.startTick) / length) + 1);
     for (let cycle = currentCycle; cycle <= lastCycle; cycle += 1) {
       const shift = cycle * length;
       const from = Math.max(loop.startTick, rawNow - shift);
-      const to = Math.min(loop.endTick, rawEnd - shift);
-      if (to < from) continue;
-      addRange(lowerBound(starts, from), lowerBound(starts, to + 1e-9), cycle, shift);
+      addWindow(from, rawEnd - shift, loop.endTick, cycle, shift);
     }
   }
 

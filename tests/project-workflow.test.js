@@ -25,6 +25,51 @@ test("browser save updates the canonical title and uses the same Song ID", async
   assert.equal(commands.getState().history.undoDepth, 1);
 });
 
+test("saving a named browser copy preserves the active song and its runtime", async () => {
+  let nextId = 0;
+  const initial = createInitialSong(() => `starter-${++nextId}`);
+  const calls = [];
+  const commands = createCommands(initial, {
+    idFactory: () => "new-library-id",
+    browserLibrary: {
+      async saveBrowserSong(song, options) {
+        calls.push({ song, options });
+        return { ok: true, status: "saved", song: { id: song.id, title: song.title } };
+      }
+    }
+  });
+  commands.setLyrics("Current score");
+  commands.selectNotes([initial.notes[0].id]);
+  commands.setZoom(1.5);
+  const active = commands.getSong();
+  const runtime = commands.getState();
+
+  assert.equal((await commands.saveBrowserSongCopy("  Swing copy  ")).ok, true);
+  assert.deepEqual(calls, [{
+    song: { ...active, id: "new-library-id", title: "Swing copy" },
+    options: { createOnly: true }
+  }]);
+  assert.deepEqual(commands.getSong(), active);
+  assert.deepEqual(commands.getState(), runtime);
+});
+
+test("saving a browser copy with the active ID or a blank name never writes", async () => {
+  const initial = createBlankSong(() => "active-id");
+  const commands = createCommands(initial, {
+    idFactory: () => initial.id,
+    browserLibrary: {
+      async saveBrowserSong() { assert.fail("should not write"); }
+    }
+  });
+  assert.deepEqual(await commands.saveBrowserSongCopy("Collision"), {
+    ok: false, status: "already-exists", error: "already-exists"
+  });
+  assert.deepEqual(await commands.saveBrowserSongCopy(" "), {
+    ok: false, status: "invalid-title", error: "invalid-title"
+  });
+  assert.deepEqual(commands.getSong(), initial);
+});
+
 test("opening a Browser song loads canonical data and resets editor runtime", async () => {
   let nextId = 0;
   const initial = createInitialSong(() => `starter-${++nextId}`);

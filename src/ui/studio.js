@@ -642,11 +642,11 @@ export function createStudioWorkspace(commands, translate, onError, {
     if (!allowedPanels[workspace].includes(dockPanelByWorkspace[workspace])) dockPanelByWorkspace[workspace] = defaultPanel[workspace];
   }
   dockVisibleCount = Number(dockSlots.generate) + Number(dockSlots.secondary);
-  function selectedDockPanel(workspace = workspaceForMode()) {
+  function selectedDockPanel(workspace = panelWorkspaceFor(workspaceForMode())) {
     const saved = dockPanelByWorkspace[workspace] ?? defaultPanel[workspace];
     return dualDock.matches && saved === 'generate' ? defaultPanel[workspace] : saved;
   }
-  function dockTabFor(value, workspace = workspaceForMode()) {
+  function dockTabFor(value, workspace = panelWorkspaceFor(workspaceForMode())) {
     if (value === 'guitar' || !value) return null;
     if (value === 'expression') return allowedPanels[workspace].includes('tools') ? 'tools' : null;
     return allowedPanels[workspace].includes(value) ? value : null;
@@ -708,7 +708,7 @@ export function createStudioWorkspace(commands, translate, onError, {
   }
   generateSlot.toggle.addEventListener('click', () => setDockSlotOpen('generate', !dockSlots.generate));
   secondarySlot.toggle.addEventListener('click', () => setDockSlotOpen('secondary', !dockSlots.secondary));
-  function syncPanelSwitches(activePanel = panel, workspace = workspaceForMode()) {
+  function syncPanelSwitches(activePanel = panel, workspace = panelWorkspaceFor(workspaceForMode())) {
     panelSwitches.setAttribute('role', 'tablist');
     panelSwitches.setAttribute('aria-orientation', 'horizontal');
     panelSwitches.setAttribute('aria-label', translate('studioPanels'));
@@ -798,10 +798,9 @@ export function createStudioWorkspace(commands, translate, onError, {
         ? projectActionOrder
         : directProjectButtons.filter(Boolean);
       desktopProjectActions.append(desktopProjectLabel, ...directButtons);
-      if (!desktopProjectActions.parentElement) {
-        if (extraWideLayout) toolbarActions?.append(desktopProjectActions);
-        else headerActions.prepend(desktopProjectActions);
-      }
+      // Keep the localized labels in the workspace toolbar instead of
+      // shrinking them into the space left by the transport in the header.
+      toolbarActions?.append(desktopProjectActions);
       if (!extraWideLayout) projectSection.append(...additionalProjectButtons);
       headerActions.append(projectMenu, headerControls);
       appSettingsSection.hidden = true;

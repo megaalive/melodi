@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialSong } from "../src/core/model.js";
+import { createBlankSong, createInitialSong } from "../src/core/model.js";
 import { createCommands } from "../src/core/commands.js";
+import { canonicalSongEndTick } from "../src/core/timeline.js";
+import { planPercussionEvents, ticksToSeconds } from "../src/audio/transport.js";
 import { deserializeProject, SCHEMA_VERSION, serializeProject } from "../src/core/serialization.js";
 import { fromPortableProject, SHARE_VERSION, toPortableProject } from "../src/io/share.js";
 import {
@@ -75,6 +77,74 @@ test("one-step Pop groove follows the Loop, avoids duplicates, and undoes as one
 
   commands.undo();
   assert.deepEqual(commands.getSong().tracks, []);
+});
+
+test("Pop groove on a blank project fills and repeats one bar in the song meter", () => {
+  for (const [numerator, denominator, barTicks, hitCount, lastHit] of [
+    [4, 4, 1920, 12, 1680],
+    [6, 8, 1440, 8, 1200]
+  ]) {
+    const idFactory = deterministic(`blank-${numerator}-${denominator}`);
+    const song = createBlankSong(idFactory);
+    song.timing.timeSignature = { numerator, denominator };
+    const commands = createCommands(song, { idFactory });
+    const applied = commands.applyDrumGroovePreset("pop");
+    assert.equal(applied.addedCount, hitCount);
+    const rhythm = commands.getSong();
+    assert.equal(rhythm.tracks[0].events.at(-1).startTick, lastHit);
+    assert.ok(rhythm.tracks[0].events.some((hit) => hit.pieceId === "snare"));
+    assert.equal(canonicalSongEndTick(rhythm), lastHit + 1);
+
+    const loop = commands.getState().playback.loop;
+    assert.deepEqual(loop, { enabled: true, startTick: 0, endTick: barTicks });
+    const events = planPercussionEvents(rhythm, {
+      audioNow: 0, anchorAudioTime: 0, anchorTick: 0, tempo: 120,
+      lookAheadSeconds: ticksToSeconds(barTicks, 120), loop
+    });
+    assert.equal(events.filter((event) => event.cycle === 0).length, hitCount);
+    assert.deepEqual(events.filter((event) => event.cycle === 1).map((event) => event.hit.pieceId).sort(),
+      ["closed-hi-hat", "kick"]);
+    assert.equal(commands.applyDrumGroovePreset("pop").addedCount, 0);
+    commands.undo();
+    assert.deepEqual(commands.getSong().tracks, []);
+  }
+});
+
+test("an automatic drum-only range follows edited bars, preserving explicitly set bounds", async () => {
+  const idFactory = deterministic("drum-bars");
+  const applied = [];
+  const commands = createCommands(createBlankSong(idFactory), {
+    idFactory,
+    audioPlayerFactory: () => ({
+      async play() { return true; },
+      getPosition() { return 0; },
+      songChanged(_tick, loop) { applied.push({ ...loop }); },
+      updateLoop() {},
+      cancelPreview() {}
+    })
+  });
+
+  const { trackId, hit } = commands.addPercussionHit({ pieceId: "kick", startTick: 0 });
+  assert.equal(commands.getState().playback.loop.endTick, 1920);
+  await commands.play();
+  commands.updatePercussionHit(trackId, hit.id, { startTick: 1920 });
+  assert.deepEqual(applied.at(-1), { enabled: true, startTick: 0, endTick: 3840 });
+  commands.addPercussionHit({ pieceId: "closed-hi-hat", startTick: 3840 });
+  assert.deepEqual(applied.at(-1), { enabled: true, startTick: 0, endTick: 5760 });
+  commands.setLoop(0, 480);
+  const groove = commands.applyDrumGroovePreset("pop");
+  assert.ok(groove.addedCount > 0);
+  assert.deepEqual(applied.at(-1), { enabled: true, startTick: 0, endTick: 480 });
+  assert.equal(commands.resetLoopRange().endTick, 5760);
+});
+
+test("Pop caps an explicit one-tick range and pitched songs retain exact ends", () => {
+  const commands = createCommands(createBlankSong(), { idFactory: deterministic("mixed") });
+  commands.setLoop(0, 1);
+  assert.equal(commands.applyDrumGroovePreset("pop").addedCount, 2);
+  assert.equal(commands.getState().playback.loop.endTick, 1);
+  commands.addNote({ startTick: 0, durationTicks: 960, pitch: 60 });
+  assert.equal(commands.resetLoopRange().endTick, 960);
 });
 
 test("project schema v4 menyimpan percussion dan tetap membaca schema v1 tanpa tracks", () => {

@@ -1,30 +1,30 @@
 import { createProgressionWorkspace } from './ui/progression.js?v=20261003.99';
-import { createStudioWorkspace, musicalPosition, noteVolumeForVelocity } from "./ui/studio.js?v=20261003.99";
+import { createStudioWorkspace, musicalPosition, noteVolumeForVelocity } from "./ui/studio.js?v=20261003.99&ux=20261213.1";
 import { harmonyContextRange, renderHarmonyInspector, setHarmonyEditorRange, readChordDrawDefaults, renderChordDrawControl } from "./ui/harmony.js?v=20261003.99";
-import { canonicalSongEndTick as musicalEndTick } from "./core/timeline.js?v=20261003.99";
+import { automaticLoopEndTick, canonicalSongEndTick as musicalEndTick } from "./core/timeline.js?v=20261003.99&rhythm=20261213.1";
 import { harmonyKeyboardIntent } from "./ui/harmony-interactions.js?v=20261003.99";
-import { PPQ, createBlankSong, createId, midiToPitch, pitchToMidi, setCloneProbe } from "./core/model.js?v=20261003.99";
-import { createCommands } from "./core/commands.js?v=20261003.99&patch=20261012.1";
+import { PPQ, createBlankSong, createId, createSong, midiToPitch, pitchToMidi, setCloneProbe } from "./core/model.js?v=20261003.99";
+import { createCommands } from "./core/commands.js?v=20261003.99&patch=20261012.1&project=20261213.1";
 import { MAX_ROLL_ZOOM, MIN_ROLL_ZOOM, ROLL_ZOOM_STEP, SNAP_TICKS } from "./core/editor.js";
 import { normalizePlaybackState, normalizeRuntimeState, VIEW_REGION_MODES } from "./core/runtime-state.js?v=20261003.99";
-import { DEFAULT_LANGUAGE, message } from "./i18n/messages.js?v=20261003.99";
-import { createAudioPlayer } from "./audio/player.js?v=20261003.99&patch=20261012.1";
-import { songProjection } from "./audio/transport.js?v=20261003.99";
+import { DEFAULT_LANGUAGE, message } from "./i18n/messages.js?v=20261003.99&project=20261213.1";
+import { createAudioPlayer } from "./audio/player.js?v=20261003.99&patch=20261012.1&rhythm=20261213.1";
+import { songProjection } from "./audio/transport.js?v=20261003.99&rhythm=20261213.1";
 import { createPianoRollView } from "./ui/piano-roll.js?v=20261003.99";
 import { createExpressionLaneView } from "./ui/expression-lane.js?v=20261003.99";
 import { createScoreView } from "./ui/score.js?v=20261003.99&notation=20261012.2";
 import { createGuitarView } from "./ui/guitar-view.js?v=20261003.99";
 import { createGuitarTabView } from "./ui/guitar-tab.js?v=20261003.99";
-import { createDrumGridView, drumKeyboardIntent, isDrumKeyboardTarget } from "./ui/drum-grid.js?v=20261003.99";
+import { createDrumGridView, drumKeyboardIntent, isDrumKeyboardTarget } from "./ui/drum-grid.js?v=20261003.99&ux=20261213.1";
 import { isTextEntryActiveElement, playbackFollowMode } from "./ui/roll-follow.js?v=20261003.99";
 import { percussionExpressionPatch, resolvePercussionExpression } from "./ui/percussion-expression.js?v=20261003.99";
 import { createBendCurveEditor } from "./ui/bend-editor.js";
 import { resolveSelectedAnchorGap } from "./ui/generation.js?v=20261003.99";
 import { createGenerationContext } from "./generation/context.js?v=20261003.99";
-import { createPaletteCatalog, filterPaletteEntries, isEntryAvailable } from "./ui/command-palette.js";
+import { createPaletteCatalog, filterPaletteEntries, isEntryAvailable } from "./ui/command-palette.js?project=20261213.1";
 import { createIdeasView } from "./ui/ideas-view.js?v=20261003.99";
-import { createDraftPersistence } from "./storage/draft.js?v=20261003.99";
-import { createBrowserLibrary } from "./storage/browser-library.js?v=20261003.99";
+import { createDraftPersistence } from "./storage/draft.js?v=20261003.99&project=20261213.1";
+import { createBrowserLibrary } from "./storage/browser-library.js?v=20261003.99&project=20261213.1";
 import { readUiPreferences, writeUiPreferences } from "./storage/ui-preferences.js?v=20261003.99";
 import { createIdeaBoard } from "./storage/idea-board.js?v=20261003.99";
 import { createShareUrl, decodeShareLocation } from "./io/share.js?v=20261003.99";
@@ -137,7 +137,7 @@ let paletteActiveIndex = 0;
 let paletteReturnFocus = null;
 
 function paletteContext() {
-  return { commands, byId, run, runAsync, announce, translate, setTheme, setLanguage };
+  return { commands, requestNewSong, byId, run, runAsync, announce, translate, setTheme, setLanguage };
 }
 
 function renderPalette() {
@@ -1586,7 +1586,7 @@ function renderPlaybackNow() {
   if (active !== byId("loop-start")) writeProperty(byId("loop-start"), "value", String(playback.loop.startTick));
   if (active !== byId("loop-end")) writeProperty(byId("loop-end"), "value", String(playback.loop.endTick));
   writeProperty(byId("loop-enabled"), "checked", playback.loop.enabled);
-  const customPlaybackRange = playback.loop.startTick !== 0 || playback.loop.endTick !== songEndTick;
+  const customPlaybackRange = playback.loop.startTick !== 0 || playback.loop.endTick !== automaticLoopEndTick(song, songEndTick);
   writeHidden(byId("reset-playback-range"), !customPlaybackRange);
   writeAttribute(byId("reset-playback-range"), "data-start-tick", String(playback.loop.startTick));
   writeAttribute(byId("reset-playback-range"), "data-end-tick", String(playback.loop.endTick));
@@ -1913,7 +1913,8 @@ function browserFailureKey(result) {
     corrupt: "browserLibraryCorrupt",
     "not-found": "browserLibraryNotFound",
     "invalid-title": "browserLibraryInvalidTitle",
-    "invalid-song": "browserLibraryInvalidSong"
+    "invalid-song": "browserLibraryInvalidSong",
+    "already-exists": "browserLibraryCopyCollision"
   })[status] ?? "browserLibraryError";
 }
 
@@ -1993,16 +1994,22 @@ function saveProjectFile() {
   return filename;
 }
 
+let projectFileLoading = false;
+
 async function loadProjectFile(file) {
-  if (!(file instanceof File)) return false;
-  const text = await file.text();
-  const song = deserializeProject(text);
-  clearPendingForms();
-  leaveShareSession();
-  commands.loadSong(song);
-  byId("project-file-input").value = "";
-  announce("projectFileLoaded");
-  return true;
+  if (!(file instanceof File) || projectFileLoading) return false;
+  projectFileLoading = true;
+  try {
+    const song = deserializeProject(await file.text());
+    if (confirmPromise || !(await confirmInApp("confirmOpenFileTitle", "confirmOpenFileMessage", "openFileButton", { title: song.title }))) return false;
+    clearPendingForms();
+    leaveShareSession();
+    commands.loadSong(song);
+    announce("projectFileLoaded");
+    return true;
+  } finally {
+    projectFileLoading = false;
+  }
 }
 
 async function requestNewSong() {
@@ -2039,9 +2046,8 @@ async function saveBrowserSongFromDialog(title) {
   form.dataset.submitting = "true";
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
-  const wasShared = shareSession;
   try {
-    const result = await commands.saveBrowserSong(title);
+    const result = await commands.saveBrowserSongCopy(title);
     if (!result.ok) {
       const key = browserFailureKey(result);
       byId("save-browser-status").textContent = translate(key);
@@ -2050,14 +2056,7 @@ async function saveBrowserSongFromDialog(title) {
     }
     form.dataset.pending = "false";
     byId("save-browser-dialog").close();
-    let recoverySaved = true;
-    if (wasShared) {
-      leaveShareSession();
-      render();
-      const scheduled = persistence.schedule(commands.getSong());
-      recoverySaved = scheduled && persistence.flush();
-    }
-    announce(recoverySaved ? "browserLibrarySaved" : "draftSaveFailed", recoverySaved ? "success" : "error");
+    announce("browserLibraryCopySaved");
     return result;
   } finally {
     form.dataset.submitting = "false";
@@ -2654,6 +2653,7 @@ const publicCommands = Object.freeze({
     }
     return result;
   },
+  saveBrowserSongCopy: commands.saveBrowserSongCopy,
   openBrowserSong: async (id) => {
     const result = await commands.openBrowserSong(id);
     if (result.ok) {
@@ -2666,16 +2666,18 @@ const publicCommands = Object.freeze({
     return result;
   },
   deleteBrowserSong: commands.deleteBrowserSong,
-  loadSong: (song) => {
+  loadSong: (input) => {
+    const song = createSong(input);
     clearPendingForms();
     leaveShareSession();
     return commands.loadSong(song);
   },
   exportProject: () => serializeProject(commands.getSong()),
   importProject: (input) => {
+    const song = deserializeProject(input);
     clearPendingForms();
     leaveShareSession();
-    return commands.loadSong(deserializeProject(input));
+    return commands.loadSong(song);
   },
   getShareUrl: () => createShareUrl(commands.getSong(), globalThis.location?.href),
   play: commands.play,
@@ -2716,13 +2718,8 @@ byId("project-file-input")?.addEventListener("change", (event) => {
   const input = event.target;
   const file = input.files?.[0] ?? null;
   if (!file) return;
-  runAsync(async () => {
-    try {
-      return await loadProjectFile(file);
-    } finally {
-      input.value = "";
-    }
-  });
+  input.value = "";
+  runAsync(() => loadProjectFile(file));
 });
 
 document.addEventListener("submit", (event) => {

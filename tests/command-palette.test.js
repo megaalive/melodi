@@ -47,6 +47,7 @@ test("every palette perform runs against a stub context without throwing", () =>
         return true;
       }
     }),
+    requestNewSong: () => calls.push(["requestNewSong"]),
     byId: (id) => ({ id, click: () => clicked.push(id) }),
     run: (operation) => operation(),
     runAsync: (operation) => operation(),
@@ -58,7 +59,7 @@ test("every palette perform runs against a stub context without throwing", () =>
   for (const item of catalog) {
     assert.doesNotThrow(() => item.perform(ctx), `${item.id} threw`);
   }
-  assert.ok(clicked.includes("new-idea"), "new idea should go through the existing button");
+  assert.ok(calls.some(([name]) => name === "requestNewSong"), "New Song uses the shared replacement guard");
   assert.ok(calls.some(([name]) => name === "setTheme"), "theme entries should reach setTheme");
   assert.ok(calls.some(([name]) => name === "setLanguage"), "language entries should reach setLanguage");
 });

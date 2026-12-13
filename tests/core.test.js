@@ -600,7 +600,7 @@ test("state snapshot is detached and reports the actual command surface", () => 
       "setAnchor", "setLocked", "selectRange", "selectNotes", "clearSelection", "copySelection", "pasteNotes",
       "setSnap", "setChordSnap", "setTool", "setZoom", "addLyricSyllable", "updateLyricSyllable", "deleteLyricSyllable", "splitLyricSyllable",
       "mergeLyricSyllables", "moveLyricSyllable", "assignSyllableNotes", "newSong", "newIdea",
-      "listExamples", "loadExample", "setSongTitle", "loadSong", "listBrowserSongs", "saveBrowserSong",
+      "listExamples", "loadExample", "setSongTitle", "loadSong", "listBrowserSongs", "saveBrowserSong", "saveBrowserSongCopy",
       "openBrowserSong", "deleteBrowserSong",
       "generateGap", "getGenerationState", "selectCandidate", "auditionCandidate", "acceptCandidate",
       "lockAcceptedNotes", "clearGeneration", "regenerateGap",

@@ -16,6 +16,18 @@ export function canonicalSongEndTick(song) {
   return end;
 }
 
+// Drum-only projects repeat on a bar boundary; the duration of a single
+// hit without a duration is one tick, not the length of the rhythmic phrase.
+export function automaticLoopEndTick(song, end = canonicalSongEndTick(song)) {
+  if (song.notes?.length || song.chords?.length
+    || !song.tracks?.some((track) => track.kind === "percussion" && track.events?.length)) {
+    return Math.max(1, end);
+  }
+  const barTicks = songBarTicks(song);
+  const barEnd = Math.ceil(end / barTicks) * barTicks;
+  return Number.isSafeInteger(barEnd) ? barEnd : Math.min(end, Number.MAX_SAFE_INTEGER);
+}
+
 export function barRangeAtTick(song, tick = 0) {
   if (!Number.isSafeInteger(tick) || tick < 0) throw new MelodiError("invalid-tick");
   const barTicks = songBarTicks(song);
