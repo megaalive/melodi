@@ -162,7 +162,9 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
 
   let onChange = () => {};
   let compareToken = 0;
-  let autoStopTimer = null;
+  let recordingTimer = null;
+  let pendingRecordingStart = null;
+  let openNoteInput = null;
   let toastTimer = null;
   let takeSequence = 0;
   const phoneLayout = typeof matchMedia === "function" ? matchMedia("(width <= 46rem)") : null;
@@ -199,7 +201,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
   }
 
   function now() {
-    return audio().now?.() ?? 0;
+    return audio()?.now?.() ?? 0;
   }
 
   /**
@@ -261,14 +263,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     if (typeof root?.querySelector !== "function") return;
     const readout = root.querySelector('[data-entity="ideas-readout"]');
     if (readout) readout.textContent = state.openPitch === null ? "" : noteName(state.openPitch);
-    const banner = root.querySelector('[data-entity="ideas-record-banner"]');
-    if (banner) {
-      const text = state.recording ? bannerText() : "";
-      banner.textContent = text;
-      banner.hidden = text === "";
-    }
-    const status = root.querySelector('[data-entity="ideas-status"]');
-    if (status) status.textContent = statusText();
+    renderRecordingStatus();
     renderKeyState();
     renderAudioState();
     renderFlow();
@@ -289,15 +284,30 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     root.querySelector(`[data-entity='ideas-key-${pitch}']`)?.classList.add("pressed");
   }
 
-  function markKeyReleased() {
+  function renderRecordingStatus() {
+    if (root?.dataset) {
+      root.dataset.recording = String(state.recording === true);
+      root.dataset.countIn = String(state.recording === "countin");
+    }
     if (typeof root?.querySelector !== "function") return;
-    for (const key of root.querySelectorAll("[data-entity^='ideas-key-']")) key.classList.remove("pressed");
+    const banner = root.querySelector('[data-entity="ideas-record-banner"]');
+    if (banner) {
+      const text = bannerText();
+      if (banner.textContent !== text) banner.textContent = text;
+      banner.hidden = text === "";
+    }
+    const status = root.querySelector('[data-entity="ideas-status"]');
+    if (status) {
+      const text = statusText();
+      if (status.textContent !== text) status.textContent = text;
+    }
   }
 
   function statusText() {
     if (state.recording === "countin") {
-      const remaining = Math.max(0, state.countInUntil - now());
-      return translate("ideasCountIn", { seconds: remaining.toFixed(1) });
+      // Whole seconds avoid announcing every fraction in the live region.
+      const remaining = Math.max(1, Math.ceil(state.countInUntil - now()));
+      return translate("ideasCountIn", { seconds: remaining });
     }
     if (state.recording) {
       return translate("ideasRecording", { count: state.events.length + (state.openPitch === null ? 0 : 1) });
@@ -318,25 +328,44 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     return "";
   }
 
-  function noteOn(pitch) {
-    // Hitung masuk yang sudah habis otomatis berubah menjadi rekaman, jadi nada
-    // pertama setelah hitungan tetap terekam tanpa tombol tambahan.
-    if (state.recording === "countin" && now() >= state.countInUntil) {
-      state.recording = true;
+  function completeCountIn(audioTime) {
+    if (state.recording !== "countin" || !audioReady() || !(audioTime >= state.countInUntil)) return false;
+    // A key opened during count-in was only monitored, not recorded.
+    finishOpenNote();
+    state.recording = true;
+    scheduleAutoStop();
+    return true;
+  }
+
+  function scheduleCountInCheck(audioTime = now()) {
+    const remaining = state.countInUntil - audioTime;
+    // Refresh when the displayed second changes, or retry if audio is stalled.
+    const nextSecond = remaining - Math.ceil(remaining) + 1;
+    const delay = audioReady() && Number.isFinite(nextSecond) && remaining > 0
+      ? Math.max(50, Math.ceil(nextSecond * 1000))
+      : 250;
+    queueRecordingTimer(delay, () => {
+      const currentTime = now();
+      if (completeCountIn(currentTime)) {
+        renderLive();
+        return;
+      }
+      renderRecordingStatus();
+      scheduleCountInCheck(currentTime);
+    });
+  }
+
+  function noteOn(pitch, input = null) {
+    // Accept a key on the audio boundary even if the wall-clock callback is late.
+    completeCountIn(now());
+    if (finishOpenNote() && state.recording === true) {
+      state.multiNote = true;
       scheduleAutoStop();
     }
-    audio().noteOn?.(pitch, 100);
-    if (state.recording !== true) {
-      state.openPitch = pitch;
-      renderLive();
-      return;
-    }
-    if (state.openPitch !== null) {
-      state.multiNote = true;
-      noteOff();
-    }
+    audio()?.noteOn?.(pitch, 100);
     state.openPitch = pitch;
-    state.openAt = heardNow();
+    openNoteInput = input;
+    if (state.recording === true) state.openAt = heardNow();
     renderLive();
   }
 
@@ -347,6 +376,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     const at = state.recording === true ? heardNow() : null;
     state.openPitch = null;
     state.openAt = 0;
+    openNoteInput = null;
     audio()?.noteOff?.(pitch);
     if (at !== null) {
       const secondsPerTickValue = secondsPerTick();
@@ -357,7 +387,8 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     return true;
   }
 
-  function noteOff() {
+  function noteOff(input = null) {
+    if (input !== null && input !== openNoteInput) return;
     if (!finishOpenNote()) return;
     if (state.recording === true) scheduleAutoStop();
     renderLive();
@@ -389,8 +420,13 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
    * currentTime setelah context benar-benar berjalan.
    */
   async function startRecording() {
-    if (state.recording) return false;
-    const ready = await primeAudio();
+    if (state.recording || pendingRecordingStart !== null) return false;
+    const start = Symbol();
+    pendingRecordingStart = start;
+    let ready = false;
+    try { ready = await primeAudio(); } catch {}
+    if (pendingRecordingStart !== start) return false;
+    pendingRecordingStart = null;
     if (!ready) {
       state.audioError = true;
       renderLive();
@@ -398,7 +434,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     }
     state.audioError = false;
     state.events = [];
-    state.openPitch = null;
+    finishOpenNote();
     state.multiNote = false;
     const scheduled = scheduleCountIn();
     if (state.countIn && scheduled === 0) {
@@ -409,16 +445,19 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
       return false;
     }
     revealKeyboard();
-    scheduleAutoStop();
+    if (state.recording === "countin") scheduleCountInCheck();
+    else scheduleAutoStop();
     emit();
     return true;
   }
 
   function stopRecording() {
+    pendingRecordingStart = null;
     if (!state.recording) return null;
-    cancelAutoStop();
+    cancelRecordingTimer();
     finishOpenNote();
     if (state.recording === "countin") {
+      audio()?.cancelCountInClicks?.();
       state.recording = false;
       emit();
       return null;
@@ -466,15 +505,11 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     return events.map((event) => ({ ...event, startTick: Math.max(0, event.startTick - shift) }));
   }
 
-  function cancelAutoStop() {
-    if (autoStopTimer !== null) clearTimeout(autoStopTimer);
-    autoStopTimer = null;
+  function cancelRecordingTimer() {
+    if (recordingTimer !== null) clearTimeout(recordingTimer);
+    recordingTimer = null;
   }
 
-  /**
-   * Berhenti otomatis: dua detik setelah nada terakhir bila sudah ada nada,
-   * atau setelah sejumlah birama sejak rekaman dimulai.
-   */
   // On short screens reveal the keys if recording starts below the visible area.
   function revealKeyboard() {
     if (typeof root?.querySelector !== "function") return;
@@ -486,26 +521,32 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     keyboard?.scrollIntoView?.({ block: "nearest" });
   }
 
-  function queueAutoStop(delay) {
+  // Count-in and auto-stop share one timer. An obsolete callback cannot end a new take.
+  function queueRecordingTimer(delay, callback) {
     const timer = setTimeout(() => {
-      if (autoStopTimer !== timer) return;
-      autoStopTimer = null;
-      stopRecording();
+      if (recordingTimer !== timer) return;
+      recordingTimer = null;
+      callback();
     }, delay);
-    autoStopTimer = timer;
+    recordingTimer = timer;
   }
 
+  /**
+   * Berhenti otomatis: dua detik setelah nada terakhir bila sudah ada nada,
+   * atau setelah sejumlah birama sejak rekaman dimulai.
+   */
   function scheduleAutoStop() {
-    cancelAutoStop();
-    if (!state.autoStop || state.recording !== true) return;
+    if (state.recording !== true) return;
+    cancelRecordingTimer();
+    if (!state.autoStop) return;
     const barLimit = state.autoStopBars;
     if (AUTO_STOP_BARS.includes(barLimit)) {
       const seconds = barLimit * barTicks() * secondsPerTick() * autoStopBarFactor;
       const elapsed = now() - state.startedAt;
-      queueAutoStop(Math.max(0, (seconds - elapsed) * 1000));
+      queueRecordingTimer(Math.max(0, (seconds - elapsed) * 1000), stopRecording);
       return;
     }
-    if (state.events.length >= 1) queueAutoStop(autoStopIdleMs);
+    if (state.events.length >= 1) queueRecordingTimer(autoStopIdleMs, stopRecording);
   }
 
   function commitTake(take) {
@@ -529,7 +570,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     if (lower === "x") return shiftOctave(1);
     const pitch = keyToPitch(lower, state.octave);
     if (pitch === null) return false;
-    noteOn(pitch);
+    noteOn(pitch, lower);
     return true;
   }
 
@@ -537,7 +578,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     const lower = String(key).toLowerCase();
     if (lower === "z" || lower === "x") return true;
     if (keyToPitch(lower, state.octave) === null) return false;
-    noteOff();
+    noteOff(lower);
     return true;
   }
 
@@ -570,8 +611,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
 
   function setAutoStop(enabled) {
     state.autoStop = Boolean(enabled);
-    if (!state.autoStop) cancelAutoStop();
-    else scheduleAutoStop();
+    scheduleAutoStop();
     emit();
   }
 
@@ -1235,11 +1275,8 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
   }
 
   function suspend() {
-    if (state.recording) stopRecording();
-    else {
-      noteOff();
-      cancelAutoStop();
-    }
+    stopRecording();
+    noteOff();
     stopPreview();
   }
 
@@ -1257,8 +1294,6 @@ renderKeyboard();
     root.dataset.developKind = state.developed?.kind ?? "";
     root.dataset.compare = String(state.comparePlaying);
     root.dataset.multiNote = String(state.multiNote);
-    root.dataset.recording = String(state.recording === true);
-    root.dataset.countIn = String(state.recording === "countin");
     root.dataset.takeCount = String(state.takes.length);
     root.dataset.octave = String(state.octave);
     root.dataset.quantize = state.quantize;
@@ -1273,18 +1308,11 @@ renderKeyboard();
       recordButton.setAttribute("aria-pressed", String(Boolean(state.recording)));
       recordButton.textContent = translate(state.recording ? "ideasStop" : "ideasRecord");
     }
-    const banner = root.querySelector('[data-entity="ideas-record-banner"]');
-    if (banner) {
-      const text = state.recording ? bannerText() : "";
-      banner.textContent = text;
-      banner.hidden = text === "";
-    }
+    renderRecordingStatus();
     const autoStopToggle = root.querySelector('[data-action="ideas-auto-stop"]');
     if (autoStopToggle) autoStopToggle.checked = state.autoStop;
     const autoStopBars = root.querySelector('[data-action="ideas-auto-stop-bars"]');
     if (autoStopBars && autoStopBars.value !== String(state.autoStopBars)) autoStopBars.value = String(state.autoStopBars);
-    const status = root.querySelector('[data-entity="ideas-status"]');
-    if (status) status.textContent = statusText();
     const readout = root.querySelector('[data-entity="ideas-readout"]');
     if (readout) readout.textContent = state.openPitch === null ? "" : noteName(state.openPitch);
     const tempoOut = root.querySelector('[data-entity="ideas-tempo"]');
@@ -1356,16 +1384,11 @@ renderKeyboard();
       try { root.setPointerCapture?.(event.pointerId); } catch {}
       // Kelas ditekan langsung supaya tuts terasa responsif tanpa render.
       key.classList.add("pressed");
-      noteOn(Number(key.dataset.pitch));
+      noteOn(Number(key.dataset.pitch), event.pointerId);
     });
-    root.addEventListener("pointerup", event => {
-      event.target.closest?.("[data-entity^='ideas-key-']")?.classList.remove("pressed");
-      noteOff();
-    });
-    root.addEventListener("pointercancel", event => {
-      event.target.closest?.("[data-entity^='ideas-key-']")?.classList.remove("pressed");
-      noteOff();
-    });
+    root.addEventListener("pointerup", event => noteOff(event.pointerId));
+    root.addEventListener("pointercancel", event => noteOff(event.pointerId));
+    root.addEventListener("lostpointercapture", event => noteOff(event.pointerId));
     root.addEventListener("keydown", event => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       if (!keyboardActive(event.target)) return;
@@ -1388,10 +1411,7 @@ renderKeyboard();
     });
     root.addEventListener("keyup", event => {
       if (!keyboardActive(event.target)) return;
-      if (releaseKey(event.key)) {
-        markKeyReleased();
-        event.preventDefault();
-      }
+      if (releaseKey(event.key)) event.preventDefault();
     });
     root.addEventListener("change", event => {
       const action = event.target.dataset?.action;

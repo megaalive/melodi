@@ -158,6 +158,7 @@ export function createDrumGridView(root, {
   translate = (key) => key,
   onAddHit = () => {},
   onSelectHits = () => {},
+  onSetTool = () => {},
   onSeek = () => {},
   onSetPlaybackRange = () => {},
   getZoom = () => 1, onSetZoom = () => {}, onOpenExpression = () => {}
@@ -176,6 +177,53 @@ export function createDrumGridView(root, {
   let selectedHitIds = [];
   let primarySelectedHitId = null;
   let suppressNextClick = false;
+  const cellButtons = new Map();
+  let cellTabStop = null;
+  let cellLocation = null;
+  let focusGutter = 0;
+
+  function cellFromTarget(target) {
+    if (target?.dataset?.entity !== "drum-cell") return null;
+    const { pieceId, tick } = target.dataset;
+    return cellButtons.get(cellKey(pieceId, Number(tick))) === target ? target : null;
+  }
+
+  function setCellTabStop(button) {
+    if (!button || cellTabStop === button) return;
+    if (cellTabStop) cellTabStop.tabIndex = -1;
+    cellTabStop = button;
+    cellLocation = { pieceId: button.dataset.pieceId, tick: Number(button.dataset.tick) };
+    button.tabIndex = 0;
+  }
+
+  function revealKeyboardCell(cell) {
+    const scroll = root.parentElement;
+    if (!scroll || document.activeElement !== cell || !cell.matches(":focus-visible")) return;
+    const bounds = scroll.getBoundingClientRect();
+    const target = cell.getBoundingClientRect();
+    const left = bounds.left + scroll.clientLeft;
+    const firstVisible = left + focusGutter;
+    const endVisible = left + scroll.clientWidth;
+    if (target.left < firstVisible) scroll.scrollLeft -= firstVisible - target.left;
+    else if (target.right > endVisible) scroll.scrollLeft += target.right - endVisible;
+    syncFrozenDrumGutter();
+  }
+
+  function focusCell(cell) {
+    if (!cell) return;
+    cell.focus();
+    revealKeyboardCell(cell);
+  }
+
+  root.addEventListener("focusin", (event) => {
+    const cell = cellFromTarget(event.target);
+    if (!cell) return;
+    setCellTabStop(cell);
+    // Native Tab focus may scroll before the next paint; keep the outline clear
+    // of the frozen label gutter and the classic vertical scrollbar afterward.
+    requestAnimationFrame(() => revealKeyboardCell(cell));
+  });
+
   bindCanvasNavigation(root, root.parentElement, {
     getZoom:() => Math.max(1,getZoom()), setZoom:onSetZoom, minimumZoom:1,
     contentInset:() => measureTimelineGeometry().gutterWidth,
@@ -288,6 +336,32 @@ export function createDrumGridView(root, {
       onSeek(clamp(nextTick, 0, currentSongEndTick));
       return;
     }
+
+    const cell = cellFromTarget(event.target);
+    if (!cell || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey
+      || event.altKey || event.shiftKey || !currentProjection) return;
+    const key = event.key.toLowerCase();
+    if (key === "v" || key === "d") {
+      event.preventDefault();
+      if (!event.repeat) onSetTool(key === "d" ? "draw" : "select");
+      return;
+    }
+
+    const { kit, columns, snapTicks } = currentProjection;
+    let row = kit.pieces.findIndex((piece) => piece.id === cell.dataset.pieceId);
+    let column = Number(cell.dataset.tick) / snapTicks;
+    if (key === "arrowleft") column -= 1;
+    else if (key === "arrowright") column += 1;
+    else if (key === "arrowup") row -= 1;
+    else if (key === "arrowdown") row += 1;
+    else if (key === "home") column = 0;
+    else if (key === "end") column = columns.length - 1;
+    else return; // Enter and Space use the button's native click.
+    event.preventDefault();
+    const nextPiece = kit.pieces[clamp(row, 0, kit.pieces.length - 1)];
+    const nextTick = columns[clamp(column, 0, columns.length - 1)];
+    const nextCell = cellButtons.get(cellKey(nextPiece.id, nextTick));
+    if (nextCell !== cell) focusCell(nextCell);
   });
 
   function measureTimelineGeometry() {
@@ -310,12 +384,18 @@ export function createDrumGridView(root, {
   function syncStepWidth() {
     const minimum = currentTouchSized ? 44 : 28.8;
     let width = Math.max(minimum, minimum * currentZoom);
+    const corner = root.querySelector(".drum-grid-corner");
+    const measuredGutter = corner?.getBoundingClientRect?.().width || corner?.offsetWidth || 192;
+    focusGutter = measuredGutter;
+    root.style.setProperty("--drum-focus-gutter", `${measuredGutter}px`);
+    const scroll = root.parentElement;
+    const scrollportWidth = scroll?.clientWidth ?? 0;
+    // Stable classic scrollbars can reserve width without extending the
+    // scrolling range. Leave that much inert space after the last cell.
+    const scrollbarInset = Math.max(0, (scroll?.offsetWidth ?? scrollportWidth)
+      - scrollportWidth - 2 * (scroll?.clientLeft ?? 0));
+    root.style.setProperty("--drum-focus-tail", `${scrollbarInset}px`);
     if (!currentTouchSized && currentZoom === 1 && currentProjection?.columns.length) {
-      const scrollportWidth = root.parentElement?.clientWidth ?? 0;
-      const corner = root.querySelector(".drum-grid-corner");
-      const measuredGutter = corner?.getBoundingClientRect?.().width
-        || corner?.offsetWidth
-        || 192;
       if (scrollportWidth > measuredGutter) {
         const timelineWidth = scrollportWidth - measuredGutter;
         const fourBarColumns = Math.min(currentProjection.columns.length,
@@ -546,6 +626,9 @@ export function createDrumGridView(root, {
     currentStep = null;
     if (selectionDrag) cancelSelectionDrag();
     if (rulerDrag) finishRulerDrag(rulerDrag.pointerId, true);
+    const restoreCellFocus = Boolean(cellFromTarget(document.activeElement));
+    cellButtons.clear();
+    cellTabStop = null;
     root.replaceChildren();
     root.style.position = "relative";
     root.style.setProperty("--drum-column-count", String(projection.columns.length));
@@ -635,6 +718,7 @@ export function createDrumGridView(root, {
         const hit = hits[0] ?? null;
         const button = makeElement("button", "drum-cell");
         button.type = "button";
+        button.tabIndex = -1;
         button.dataset.entity = "drum-cell";
         button.dataset.pieceId = piece.id;
         button.dataset.tick = String(tick);
@@ -674,9 +758,13 @@ export function createDrumGridView(root, {
             button.append(offset);
           }
         }
+        cellButtons.set(cellKey(piece.id, tick), button);
         root.append(button);
       }
     }
+    const piece = projection.kit.pieces.find(({ id }) => id === cellLocation?.pieceId) ?? projection.kit.pieces[0];
+    const nearestColumn = clamp(Math.round((cellLocation?.tick ?? 0) / projection.snapTicks), 0, projection.columns.length - 1);
+    if (piece) setCellTabStop(cellButtons.get(cellKey(piece.id, projection.columns[nearestColumn])));
 
     const bodyRange = makeElement("div", "drum-playback-range");
     bodyRange.setAttribute("aria-hidden", "true");
@@ -690,6 +778,7 @@ export function createDrumGridView(root, {
     syncStepWidth();
     updatePlayback(currentPlayback, { songEndTick: currentSongEndTick });
     syncFrozenDrumGutter();
+    if (restoreCellFocus) focusCell(cellTabStop);
 
     return projection;
   }

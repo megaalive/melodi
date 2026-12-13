@@ -15,10 +15,12 @@ user study or an accessibility conformance claim.
   drawing on the first gesture; the missing affordance applies especially
   after returning to a project. A blank Score also gave no clear way to
   enter the first note.
-- The drum grid still exposes individual cells as Tab stops (288 at the
-  default snap in the audited empty view), and arrow keys did not move
-  between cells. This is a separate keyboard navigation follow-up, not
-  addressed by changing onset, copy, or layout.
+- The baseline drum matrix exposed 288 individual Tab stops at the default
+  snap. Arrow keys did not move between cells.
+- In Ideas, a one-bar count-in could remain at its starting value until a
+  note was pressed. A key already held before the deadline could also
+  become an erroneously long recorded note. The audio clock, rather than
+  a key press or the display timer, must determine when capture begins.
 
 ## Reference patterns
 

@@ -19,6 +19,7 @@ function memoryStorage(seed = {}) {
 
 function makeHarness({ clock = 10, autoStop = true, outputLatency = 0, autoStopBarFactor = 0.01 } = {}) {
   let now = clock;
+  let audioState = "running";
   const clicks = [];
   const previews = [];
   const released = [];
@@ -37,7 +38,7 @@ function makeHarness({ clock = 10, autoStop = true, outputLatency = 0, autoStopB
   const player = {
     now: () => now,
     outputLatency: () => outputLatency,
-    contextState: () => "running",
+    contextState: () => audioState,
     prime: async () => true,
     click: (atTime, accent) => { clicks.push({ atTime, accent }); return true; },
     noteOn: () => true,
@@ -46,24 +47,52 @@ function makeHarness({ clock = 10, autoStop = true, outputLatency = 0, autoStopB
     cancelPreview: () => true,
     playPreview: (notes, options) => { previews.push({ notes, options }); return true; }
   };
-  const root = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+  const banner = { textContent: "", hidden: true };
+  const status = { textContent: "" };
+  const fields = {
+    '[data-entity="ideas-record-banner"]': banner,
+    '[data-entity="ideas-status"]': status
+  };
+  const listeners = new Map();
+  const root = {
+    dataset: {},
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(listener);
+    },
+    querySelector: selector => fields[selector] ?? null,
+    querySelectorAll: () => []
+  };
+  const commands = createCommands(song);
   const view = createIdeasView({
     root,
-    commands: createCommands(song),
+    commands,
     translate: (key, values) => (values ? `${key}:${JSON.stringify(values)}` : key),
     getPlayer: () => player,
     storage: memoryStorage(),
     autoStopIdleMs: 40,
     autoStopBarFactor
   });
+  view.onChange(() => view.render());
   view.setCountIn(false);
   view.setSnap("1/16");
   view.setAutoStop(autoStop);
   return {
     view,
+    commands,
+    root,
+    banner,
+    status,
+    clicks,
     previews,
     released,
+    pointer(type, pointerId, pitch) {
+      const key = pitch === undefined ? null : { dataset: { pitch: String(pitch) }, classList: { add() {} } };
+      const event = { pointerId, target: { closest: () => key }, preventDefault() {} };
+      for (const listener of listeners.get(type) ?? []) listener(event);
+    },
     advance(seconds) { now += seconds; },
+    setAudioState(value) { audioState = value; },
     get clock() { return now; }
   };
 }
@@ -118,6 +147,177 @@ test("hitung masuk hidup: jeda di bawah satu birama tidak digeser, di atas satu 
   const expected = rawFirst - Math.floor(rawFirst / bar) * bar;
   assert.ok(Math.abs(trimmed.notes[0].startTick - expected) <= 120,
     `jeda ${trimmed.notes[0].startTick} tick harus sisa dari kelipatan birama ${bar}`);
+});
+
+test("count-in updates the readout and starts a silent two-bar recording without a key press", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = makeHarness({ autoStopBarFactor: 1 });
+  const { view, root, banner, status } = h;
+  view.setCountIn(true);
+  view.setAutoStopBars(2);
+  await view.startRecording();
+  assert.equal(root.dataset.countIn, "true");
+  assert.equal(root.dataset.recording, "false");
+  assert.equal(status.textContent, 'ideasCountIn:{"seconds":2}');
+  assert.equal(h.clicks.length, 4);
+
+  h.advance(1);
+  t.mock.timers.tick(1000);
+  assert.equal(status.textContent, 'ideasCountIn:{"seconds":1}');
+  assert.equal(root.dataset.countIn, "true");
+  h.advance(1);
+  t.mock.timers.tick(1000);
+  assert.equal(view.state.recording, true);
+  assert.equal(root.dataset.countIn, "false");
+  assert.equal(root.dataset.recording, "true");
+  assert.match(banner.textContent, /^ideasRecordingBanner/);
+
+  h.advance(3.999);
+  t.mock.timers.tick(3999);
+  assert.equal(view.state.recording, true);
+  h.advance(0.001);
+  t.mock.timers.tick(1);
+  assert.equal(view.state.recording, false);
+  assert.equal(root.dataset.recording, "false");
+  assert.equal(banner.hidden, true);
+  assert.deepEqual(view.state.takes, []);
+  assert.deepEqual(h.previews, []);
+});
+
+test("count-in waits for a running audio clock if the timer fires early or audio stalls", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = makeHarness({ autoStop: false });
+  const { view } = h;
+  view.setCountIn(true);
+  await view.startRecording();
+  h.advance(1.95);
+  // Wall clock has reached the deadline, audio clock has not.
+  t.mock.timers.tick(2000);
+  assert.equal(view.state.recording, "countin");
+  h.setAudioState("suspended");
+  h.advance(0.05);
+  t.mock.timers.tick(3000);
+  assert.equal(view.state.recording, "countin");
+  h.setAudioState("running");
+  t.mock.timers.tick(1000);
+  assert.equal(view.state.recording, true);
+  assert.equal(view.state.startedAt, 12, "timer must not move the capture origin");
+  view.stopRecording();
+});
+
+test("the first key exactly at the audio boundary records even before the timer runs", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = makeHarness({ autoStop: false });
+  const { view, root } = h;
+  view.setCountIn(true);
+  view.setQuantize("off");
+  await view.startRecording();
+  h.advance(1.875);
+  view.pressKey("a");
+  view.pressKey("s");
+  assert.deepEqual(h.released, [60], "a second count-in key releases the previous monitor voice");
+  h.advance(0.125);
+  view.pressKey("d");
+  assert.equal(root.dataset.recording, "true");
+  assert.deepEqual(h.released, [60, 62], "monitor note held through the deadline is discarded");
+  view.releaseKey("s");
+  assert.equal(view.state.openPitch, 64, "releasing the discarded key must not end the new note");
+  h.advance(0.25);
+  view.releaseKey("d");
+  t.mock.timers.tick(3000);
+  assert.equal(view.state.recording, true, "the old timer did not stop or restart capture");
+  const take = view.stopRecording();
+  assert.deepEqual(take.notes, [{ pitch: 64, startTick: 0, durationTicks: 240 }]);
+  assert.deepEqual(h.released, [60, 62, 64]);
+});
+
+test("a scheduled count-in completion releases a held monitor note without capturing it", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = makeHarness({ autoStop: false });
+  const { view } = h;
+  view.setCountIn(true);
+  await view.startRecording();
+  h.advance(1.875);
+  view.pressKey("a");
+  h.advance(0.125);
+  t.mock.timers.tick(2000);
+  assert.equal(view.state.recording, true);
+  assert.equal(view.state.openPitch, null);
+  assert.deepEqual(h.released, [60]);
+  view.releaseKey("a");
+  assert.equal(view.stopRecording(), null);
+  assert.deepEqual(view.state.takes, []);
+});
+
+test("manual Stop and suspend cancel count-in even when settings change or a later take starts", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = makeHarness({ autoStopBarFactor: 1 });
+  const { view } = h;
+  view.setCountIn(true);
+  await view.startRecording();
+  h.advance(0.5);
+  t.mock.timers.tick(500);
+  view.pressKey("a");
+  assert.equal(view.stopRecording(), null);
+  assert.deepEqual(h.released, [60]);
+
+  await view.startRecording();
+  h.advance(1.5);
+  t.mock.timers.tick(1500);
+  assert.equal(view.state.recording, "countin");
+  view.setAutoStop(false);
+  view.setAutoStopBars(8);
+  h.advance(0.5);
+  t.mock.timers.tick(500);
+  assert.equal(view.state.recording, true, "auto-stop controls must not cancel the count-in");
+  assert.equal(view.stopRecording(), null);
+
+  await view.startRecording();
+  view.suspend();
+  h.advance(20);
+  t.mock.timers.tick(20000);
+  assert.equal(view.state.recording, false);
+  assert.deepEqual(view.state.takes, []);
+});
+
+test("Ideas releases only the owned pointer note, including lost capture", async () => {
+  for (const newerUpFirst of [false, true]) {
+    const h = makeHarness({ autoStop: false });
+    const { view, commands } = h;
+    const before = { song: commands.getSong(), history: commands.getState().history };
+    view.setQuantize("off");
+    await view.startRecording();
+
+    h.pointer("pointerdown", 7, 60);
+    h.advance(0.25);
+    h.pointer("pointerdown", 9, 64);
+    assert.deepEqual(h.released, [60]);
+    assert.equal(view.state.openPitch, 64);
+
+    h.pointer("lostpointercapture", 7);
+    if (!newerUpFirst) h.pointer("pointerup", 7);
+    assert.equal(view.state.openPitch, 64, "the old pointer cannot finish the new note");
+    h.advance(0.25);
+
+    if (newerUpFirst) {
+      h.pointer("pointerup", 9);
+      h.pointer("lostpointercapture", 9);
+      h.pointer("pointerup", 7);
+    } else {
+      h.pointer("lostpointercapture", 9);
+      assert.equal(view.state.openPitch, null, "lost capture ends the owned note without pointerup");
+      h.pointer("pointerup", 9);
+    }
+
+    assert.equal(view.state.openPitch, null);
+    assert.deepEqual(h.released, [60, 64], "pointerup and lost capture release at most once");
+    assert.deepEqual(view.stopRecording().notes, [
+      { pitch: 60, startTick: 0, durationTicks: 240 },
+      { pitch: 64, startTick: 240, durationTicks: 240 }
+    ]);
+    assert.deepEqual({ song: commands.getSong(), history: commands.getState().history }, before);
+    view.suspend();
+  }
 });
 
 test("equal-length recordings keep separate identities and only the newest five takes", async () => {

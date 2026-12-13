@@ -252,6 +252,41 @@ test("rekam satu take, pakai, dan undo dalam satu langkah", async () => {
   }
 });
 
+test("Ideas count-in starts without a note and respects the selected two-bar limit in Chromium", async () => {
+  const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1363, height: 936 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto(url);
+    await page.waitForFunction(() => Boolean(window.melodi?.commands));
+    const settings = page.locator(".ideas-advanced > summary");
+    await settings.click();
+    assert.equal(await page.locator("[data-action='ideas-count-in']").isChecked(), true);
+    await page.locator("[data-action='ideas-auto-stop-bars']").selectOption("2");
+    await settings.click();
+
+    const record = page.locator("#ideas-record");
+    const root = page.locator("#ideas-section");
+    const banner = root.locator("[data-entity='ideas-record-banner']");
+    await record.click();
+    await root.locator("[data-entity='ideas-status']").filter({ hasText: "Hitung masuk 1 dtk" }).waitFor({ timeout: 8000 });
+    assert.equal(await root.getAttribute("data-count-in"), "true");
+    await page.waitForSelector("#ideas-section[data-count-in='false'][data-recording='true']");
+    assert.match(await banner.textContent(), /Merekam .*0 nada/);
+    assert.equal(await record.getAttribute("aria-pressed"), "true");
+    await page.waitForSelector("#ideas-section[data-recording='false']");
+    assert.equal(await record.getAttribute("aria-pressed"), "false");
+    assert.equal(await banner.isHidden(), true);
+    assert.equal(await root.getAttribute("data-take-count"), "0");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("kembangkan satu take jadi empat variasi dengan mini-kontur dan kartu referensi", async () => {
   const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
   const browser = await chromium.launch({ headless: true });

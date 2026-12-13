@@ -7,9 +7,9 @@
     <meta name="melodi-build" content="20261003.99">
     <title>Melodi</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles/app.css?v=20261003.99&amp;ux=20261213.3">
+    <link rel="stylesheet" href="./styles/app.css?v=20261003.99&amp;ux=20261213.4">
     <script defer src="./vendor/abcjs/abcjs-basic-min.js?v=20261003.74"></script>
-    <script type="module" src="./src/app.js?v=20261003.99&amp;patch=20261012.1&amp;notation=20261012.2&amp;project=20261213.1&amp;rhythm=20261213.1&amp;playback=20261213.2&amp;entry=20261213.3"></script>
+    <script type="module" src="./src/app.js?v=20261003.99&amp;patch=20261012.1&amp;notation=20261012.2&amp;project=20261213.1&amp;rhythm=20261213.1&amp;playback=20261213.2&amp;entry=20261213.3&amp;release=20261213.4"></script>
   </head>
   <body class="studio">
     <header class="page-header">
@@ -516,6 +516,10 @@
               </div>
             </div>
             <p id="drums-status" class="muted drums-status" role="status" aria-live="polite"></p>
+            <details class="drums-keyboard-help">
+              <summary data-copy="drumsKeyboardHelpLabel"></summary>
+              <p id="drum-grid-keys" data-copy="drumsKeyboardHelp"></p>
+            </details>
             <div id="drums-selection-toolbar" class="drums-selection-toolbar" role="group" data-aria-copy="drumsSelectionActionsLabel" hidden>
               <span id="drums-selection-count" class="drums-selection-count" aria-live="polite"></span>
               <button id="drums-duplicate-selection" type="button" class="secondary" data-action="duplicate-selected-percussion-hits" data-copy="drumsDuplicateSelection"></button>
@@ -523,7 +527,7 @@
               <button id="drums-clear-selection" type="button" class="secondary" data-action="clear-percussion-selection" data-copy="drumsClearSelection"></button>
               <button type="button" data-studio-panel="drum-expression" data-copy="percussionExpressionHeading"></button>
             </div>
-            <div id="drum-grid-scroll" class="drum-grid-scroll" role="region" tabindex="0" data-aria-copy="drumsRegionLabel">
+            <div id="drum-grid-scroll" class="drum-grid-scroll" role="region" tabindex="0" data-aria-copy="drumsRegionLabel" aria-describedby="drum-grid-keys">
               <div id="drum-grid" class="drum-grid" data-entity="drum-grid"></div>
             </div>
             <div id="percussion-multi-selection" class="percussion-expression-panel percussion-multi-selection" hidden>
