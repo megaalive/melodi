@@ -164,6 +164,22 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
   let compareToken = 0;
   let autoStopTimer = null;
   let toastTimer = null;
+  let takeSequence = 0;
+  const phoneLayout = typeof matchMedia === "function" ? matchMedia("(width <= 46rem)") : null;
+
+  function arrangeIdeasBoard() {
+    const board = root?.querySelector?.(".ideas-board");
+    const keyboard = board?.querySelector(".ideas-keyboard-wrap");
+    const results = board?.querySelector(".ideas-takes-panel");
+    if (!keyboard || !results) return;
+    const first = phoneLayout?.matches && state.takes.length > 0 && !state.recording ? results : keyboard;
+    const currentFirst = board.firstElementChild;
+    if (currentFirst === first) return;
+    // Move the unfocused element so visual and keyboard order agree without losing focus.
+    if (first.contains(board.ownerDocument.activeElement)) board.append(currentFirst);
+    else board.prepend(first);
+  }
+  phoneLayout?.addEventListener?.("change", arrangeIdeasBoard);
 
   function audio() {
     return getPlayer?.() ?? null;
@@ -287,7 +303,7 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
       return translate("ideasRecording", { count: state.events.length + (state.openPitch === null ? 0 : 1) });
     }
     if (state.audioError) return translate("ideasAudioBlocked");
-    return translate("ideasIdle", { count: state.takes.length });
+    return translate("ideasIdle", { count: state.takes[0]?.noteCount ?? 0 });
   }
 
   /** Spanduk merekam: jumlah nada dan waktu berjalan sejak rekaman dimulai. */
@@ -324,19 +340,26 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
     renderLive();
   }
 
-  function noteOff() {
-    if (state.openPitch === null) return;
+  function finishOpenNote() {
+    if (state.openPitch === null) return false;
     const pitch = state.openPitch;
-    const at = heardNow();
+    const openedAt = state.openAt;
+    const at = state.recording === true ? heardNow() : null;
     state.openPitch = null;
-    audio().noteOff?.(pitch);
-    if (state.recording === true) {
+    state.openAt = 0;
+    audio()?.noteOff?.(pitch);
+    if (at !== null) {
       const secondsPerTickValue = secondsPerTick();
-      const startTick = Math.round((state.openAt - state.startedAt) / secondsPerTickValue);
-      const durationTicks = Math.max(1, Math.round((at - state.openAt) / secondsPerTickValue));
+      const startTick = Math.round((openedAt - state.startedAt) / secondsPerTickValue);
+      const durationTicks = Math.max(1, Math.round((at - openedAt) / secondsPerTickValue));
       state.events.push({ pitch, startTick: Math.max(0, startTick), durationTicks });
-      scheduleAutoStop();
     }
+    return true;
+  }
+
+  function noteOff() {
+    if (!finishOpenNote()) return;
+    if (state.recording === true) scheduleAutoStop();
     renderLive();
   }
 
@@ -394,14 +417,11 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
   function stopRecording() {
     if (!state.recording) return null;
     cancelAutoStop();
+    finishOpenNote();
     if (state.recording === "countin") {
       state.recording = false;
       emit();
       return null;
-    }
-    if (state.openPitch !== null) {
-      state.events.push({ pitch: state.openPitch, startTick: 0, durationTicks: gridTicksFor(state.snap) });
-      state.openPitch = null;
     }
     const notes = quantizeTake(trimLeadingSilence(state.events), { quantize: state.quantize, snap: state.snap });
     state.recording = false;
@@ -411,13 +431,13 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
       return null;
     }
     const take = createTake({
-      id: `take-${notes.length}-${song().id}`,
+      id: `take-recorded-${++takeSequence}`,
       notes,
       quantize: state.quantize,
       tempo: song().timing.tempo,
       key: song().key
     });
-    state.takes = [take, ...state.takes.filter((item) => item.id !== take.id)].slice(0, TAKE_LIMIT);
+    state.takes = [take, ...state.takes].slice(0, TAKE_LIMIT);
     emit();
     if (state.autoplayAfterStop) playTake(take);
     // Setelah berhenti merekam, gulir ke kartu take; hormati gerak yang dikurangi.
@@ -455,28 +475,37 @@ export function createIdeasView({ root, commands, translate, getPlayer, storage,
    * Berhenti otomatis: dua detik setelah nada terakhir bila sudah ada nada,
    * atau setelah sejumlah birama sejak rekaman dimulai.
    */
-  // Keyboard harus terlihat penuh saat merekam: strip langkah dan spanduk menambah
-// tinggi, dan tuts yang tertutup dock bawah tidak bisa dipukul.
-function revealKeyboard() {
-  if (typeof root?.querySelector !== "function") return;
-  root.querySelector('[data-entity="ideas-keyboard"]')?.scrollIntoView?.({ block: "end" });
-}
+  // On short screens reveal the keys if recording starts below the visible area.
+  function revealKeyboard() {
+    if (typeof root?.querySelector !== "function") return;
+    arrangeIdeasBoard();
+    const keyboard = root.querySelector('[data-entity="ideas-keyboard"]');
+    const viewport = root.parentElement?.getBoundingClientRect();
+    const rect = keyboard?.getBoundingClientRect?.();
+    if (rect && viewport && rect.top >= viewport.top && rect.bottom <= viewport.bottom) return;
+    keyboard?.scrollIntoView?.({ block: "nearest" });
+  }
 
-function scheduleAutoStop() {
+  function queueAutoStop(delay) {
+    const timer = setTimeout(() => {
+      if (autoStopTimer !== timer) return;
+      autoStopTimer = null;
+      stopRecording();
+    }, delay);
+    autoStopTimer = timer;
+  }
+
+  function scheduleAutoStop() {
     cancelAutoStop();
     if (!state.autoStop || state.recording !== true) return;
-    const notes = state.events.length;
-    const barLimit = AUTO_STOP_BARS.indexOf(state.autoStopBars);
-    if (barLimit >= 0) {
+    const barLimit = state.autoStopBars;
+    if (AUTO_STOP_BARS.includes(barLimit)) {
       const seconds = barLimit * barTicks() * secondsPerTick() * autoStopBarFactor;
       const elapsed = now() - state.startedAt;
-      autoStopTimer = setTimeout(() => { autoStopTimer = null; stopRecording(); },
-        Math.max(0, (seconds - elapsed) * 1000));
+      queueAutoStop(Math.max(0, (seconds - elapsed) * 1000));
       return;
     }
-    if (notes >= 1) {
-      autoStopTimer = setTimeout(() => { autoStopTimer = null; stopRecording(); }, autoStopIdleMs);
-    }
+    if (state.events.length >= 1) queueAutoStop(autoStopIdleMs);
   }
 
   function commitTake(take) {
@@ -1081,13 +1110,15 @@ function scheduleAutoStop() {
         item.dataset.done = String(STEPS_DONE[step]?.includes(item.dataset.step) ?? false);
       }
     }
-    const empty = root.querySelector('[data-entity="ideas-empty"]');
-    if (empty) {
-      empty.dataset.open = String(state.takes.length === 0 && step === "empty");
-      empty.hidden = state.takes.length > 0;
+    const sample = root.querySelector('[data-action="ideas-try-sample"]');
+    if (sample) {
+      const moveFocus = state.takes.length > 0 && sample === sample.ownerDocument?.activeElement;
+      sample.hidden = state.takes.length > 0;
+      sample.disabled = Boolean(state.recording);
+      if (moveFocus) root.querySelector('[data-action="ideas-continue"]')?.focus({ preventScroll: true });
     }
     const hint = root.querySelector('[data-entity="ideas-empty-hint"]');
-    if (hint) hint.hidden = state.takes.length > 0;
+    if (hint) hint.hidden = state.takes.length > 0 || Boolean(state.recording);
   }
 
   /** Take contoh C-E-G-E supaya pengguna baru melihat alur tanpa merekam. */
@@ -1204,9 +1235,11 @@ function scheduleAutoStop() {
   }
 
   function suspend() {
-    if (state.openPitch !== null) noteOff();
     if (state.recording) stopRecording();
-    else cancelAutoStop();
+    else {
+      noteOff();
+      cancelAutoStop();
+    }
     stopPreview();
   }
 
@@ -1288,8 +1321,6 @@ renderKeyboard();
     }
     renderAudioState();
 
-    const hint = root.querySelector('[data-entity="ideas-empty-hint"]');
-    if (hint) hint.hidden = state.takes.length > 0;
     const monoHint = root.querySelector('[data-entity="ideas-mono-hint"]');
     if (monoHint) monoHint.hidden = !state.multiNote;
 
@@ -1298,6 +1329,7 @@ renderKeyboard();
       list.replaceChildren(...state.takes.map(renderTakeRow));
       list.dataset.count = String(state.takes.length);
     }
+    arrangeIdeasBoard();
     renderFlow();
     renderToast();
     renderDeveloped();
@@ -1343,7 +1375,7 @@ renderKeyboard();
       }
       if (event.key === "Enter") {
         const interactive = event.target instanceof Element
-          && Boolean(event.target.closest("button, a, input, select, textarea"));
+          && Boolean(event.target.closest("button, a, input, select, textarea, summary"));
         if (interactive) return;
         acceptActiveCandidate();
         event.preventDefault();

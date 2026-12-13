@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { measurePage, startAuditServer } from "../tools/ui-audit.mjs";
+import { disableIdeasCountIn } from "./helpers/ideas-recording.js";
 
 // D2: tab Ide hanya boleh menampilkan chrome Ide. Diperiksa di browser nyata
 // pada 390x844 dan 1440x900 dalam tema terang dan gelap, karena beberapa aturan
@@ -200,7 +201,7 @@ test("tata letak Ide desktop: keyboard selebar kontainer, kartu tiga kolom, papa
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(url, { waitUntil: "networkidle", timeout: 20000 });
     await page.waitForFunction(() => Boolean(window.melodi?.commands), null, { timeout: 15000 });
-    await page.locator("[data-action='ideas-count-in']").uncheck();
+    await disableIdeasCountIn(page);
     await page.locator("#ideas-record").click();
     await page.waitForTimeout(120);
     for (const pitch of ["60", "62", "64", "67"]) {
@@ -255,7 +256,7 @@ test("tata letak Ide desktop: keyboard selebar kontainer, kartu tiga kolom, papa
   }
 });
 
-test("tata letak Ide HP: satu kolom dengan urutan strip, hasil, keyboard", async () => {
+test("tata letak Ide HP setelah take: satu kolom dengan urutan strip, hasil, keyboard", async () => {
   const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
   const browser = await chromium.launch({ headless: true });
   try {
@@ -264,6 +265,8 @@ test("tata letak Ide HP: satu kolom dengan urutan strip, hasil, keyboard", async
     await page.goto(url, { waitUntil: "networkidle", timeout: 20000 });
     await page.waitForFunction(() => Boolean(window.melodi?.commands), null, { timeout: 15000 });
     await page.waitForTimeout(250);
+    await page.locator("[data-action='ideas-try-sample']").click();
+    await page.waitForFunction(() => document.querySelector(".ideas-takes-panel").parentElement.firstElementChild.classList.contains("ideas-takes-panel"));
     const order = await page.evaluate(() => {
       const rect = selector => document.querySelector(selector)?.getBoundingClientRect() ?? null;
       const boardStyle = getComputedStyle(document.querySelector(".ideas-board"));

@@ -781,7 +781,7 @@ button.danger-button:hover:not(:disabled){background:var(--danger);color:var(--o
    Semua ukuran pakai token dan clamp supaya keyboard tetap muat di HP. */
 .ideas-pane{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4) clamp(var(--space-4),4vw,var(--space-6));}
 .ideas-strip{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);}
-.ideas-strip .ideas-toggle,.ideas-strip .ideas-field{white-space:nowrap;}
+.ideas-advanced-body .ideas-toggle,.ideas-advanced-body .ideas-field{white-space:nowrap;}
 .ideas-strip .ideas-status{flex:1 1 8ch;}
 .ideas-record{min-width:6.5rem;border-radius:var(--radius);border:1px solid transparent;background:var(--ember);color:var(--on-accent);font-weight:600;}
 .ideas-record[data-state="stop"]{background:var(--danger);}
@@ -796,16 +796,17 @@ button.danger-button:hover:not(:disabled){background:var(--danger);color:var(--o
 .ideas-audio-chip::before{content:"";width:0.5rem;height:0.5rem;border-radius:50%;background:var(--text-muted);}
 .ideas-audio-chip[data-state="ready"]{color:var(--text);}
 .ideas-audio-chip[data-state="ready"]::before{background:var(--ember);}
-.ideas-steps{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);margin:0 0 var(--space-2);padding:0;list-style:none;counter-reset:ideas-step;}
+.ideas-steps{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);margin:0 0 var(--space-2);padding:0;list-style:none;}
 .ideas-step{color:var(--text-muted);font-size:var(--text-sm);}
 .ideas-step[data-active="true"]{color:var(--text);font-weight:600;}
 .ideas-step[data-done="true"]{color:var(--accent-strong);}
-.ideas-empty:not([hidden]){display:grid;gap:var(--space-2);justify-items:start;margin:0 0 var(--space-2);padding:var(--space-3);border:1px dashed var(--border);border-radius:var(--radius);}
 .ideas-empty-list{margin:0;padding-left:1.25rem;display:grid;gap:var(--space-1);font-size:var(--text-sm);color:var(--text-muted);}
 .ideas-toast:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0 0 var(--space-2);padding:0.4rem 0.6rem;border:1px solid var(--accent-strong);border-radius:var(--radius);background:var(--accent-soft);color:var(--text);font-size:var(--text-sm);scroll-margin-top:var(--space-4);}
 /* C2: pengaturan jarang dipakai masuk disclosure; ringkasan nilai ikut di judul. */
-.ideas-advanced{border:1px solid var(--border);border-radius:var(--radius);padding:var(--space-1) var(--space-2);background:var(--surface);}
-.ideas-advanced > summary{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-h);cursor:pointer;font-size:var(--text-sm);color:var(--text);}
+.ideas-options{display:flex;flex-wrap:wrap;align-items:start;gap:var(--space-2);}
+.ideas-options > details{max-width:100%;border:1px solid var(--border);border-radius:var(--radius);padding:0 var(--space-2);background:var(--surface);}
+.ideas-options > details > summary{align-content:center;min-height:var(--control-h);cursor:pointer;font-size:var(--text-sm);color:var(--text);}
+.ideas-options > details[open]{padding-bottom:var(--space-2);}
 .ideas-advanced-summary{color:var(--text-muted);font-size:var(--text-xs);}
 .ideas-advanced-body{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding-top:var(--space-2);}
 .ideas-keyboard-wrap{display:grid;gap:var(--space-2);min-width:0;}

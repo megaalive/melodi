@@ -2661,6 +2661,21 @@ details[open] > .disclosure-summary .disclosure-chevron{
   text-align:right;
 }
 
+.score-empty-guide{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  gap:var(--space-1) var(--space-2);
+  margin:0 0 var(--space-2);
+  padding:var(--space-1) var(--space-2);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  background:var(--surface-subtle);
+}
+.score-empty-guide p{margin:0;color:var(--text);font-size:var(--text-sm);}
+.score-empty-guide button{min-height:44px;}
+
 .score-scroll[data-layout="flow"]{
   max-height:24rem;
   overflow-x:auto;

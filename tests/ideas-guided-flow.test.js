@@ -2,11 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { measurePage, startAuditServer } from "../tools/ui-audit.mjs";
+import { disableIdeasCountIn } from "./helpers/ideas-recording.js";
 
-// L3: alur Ide harus terbaca tanpa membuka menu. Keadaan kosong menampilkan
-// tiga langkah bernomor dan tombol "Coba contoh", setelah take muncul kartu
-// dengan Lanjutan sebagai tindakan utama, dan Pakai memunculkan toast dengan
-// tombol Buka di Edit.
+// Alur pertama memperlihatkan aksi Coba contoh. Panduan rinci tetap tersedia,
+// dan hasil tetap memprioritaskan Lanjutkan serta memberi rute Buka di Edit.
 const CASES = [
   { label: "hp-light", width: 390, height: 844, theme: "light", coarse: true },
   { label: "hp-dark", width: 390, height: 844, theme: "dark", coarse: true },
@@ -45,12 +44,11 @@ async function readFlow(page) {
     return {
       steps,
       stepState: document.querySelector("[data-entity='ideas-steps']")?.dataset.step ?? null,
-      emptyOpen: document.querySelector("[data-entity='ideas-empty']")?.dataset.open ?? null,
+      helpOpen: document.querySelector("[data-entity='ideas-help']")?.open ?? null,
       emptyItems: emptyList.length,
       emptyTexts: emptyList.map(item => (item.textContent ?? "").trim()),
       sampleButton: Boolean(document.querySelector("[data-action='ideas-try-sample']")),
       sampleRect: rect("[data-action='ideas-try-sample']"),
-      emptyRect: rect("[data-entity='ideas-empty']"),
       takes: document.querySelectorAll("[data-entity='ideas-take']").length,
       primaryActions: [...document.querySelectorAll(".ideas-take-actions button[data-role='primary']")]
         .map(element => element.dataset.action),
@@ -65,7 +63,7 @@ async function readFlow(page) {
   });
 }
 
-test("keadaan kosong Ide menampilkan tiga langkah, Coba contoh, dan tanpa teks terpotong", async () => {
+test("keadaan kosong Ide menampilkan Coba contoh dan merangkum panduan dalam disclosure", async () => {
   const { server, url } = await startAuditServer({ basePath: "/melodi/", port: 0 });
   const browser = await chromium.launch({ headless: true });
   try {
@@ -79,7 +77,10 @@ test("keadaan kosong Ide menampilkan tiga langkah, Coba contoh, dan tanpa teks t
       assert.equal(state.steps.filter(item => item.active === "true").length, 1,
         `${testCase.label}: tepat satu langkah aktif`);
       assert.equal(state.stepState, "empty", `${testCase.label}: keadaan awal adalah kosong`);
-      assert.equal(state.emptyOpen, "true", `${testCase.label}: keadaan kosong terbuka`);
+      assert.equal(state.helpOpen, false, `${testCase.label}: panduan rinci tertutup secara default`);
+      await page.locator(".ideas-help > summary").click();
+      assert.equal((await readFlow(page)).helpOpen, true, `${testCase.label}: panduan dapat dibuka`);
+      await page.locator(".ideas-help > summary").click();
       assert.equal(state.emptyItems, 3, `${testCase.label}: tiga petunjuk bernomor`);
       assert.ok(state.emptyTexts.every(text => text.length > 8), `${testCase.label}: petunjuk berisi kalimat`);
       assert.equal(state.sampleButton, true, `${testCase.label}: tombol Coba contoh ada`);
@@ -119,7 +120,8 @@ test("Coba contoh langsung memberi take, Lanjutkan jadi tindakan utama, dan Paka
       assert.equal(withTake.stepState, "develop", `${testCase.label}: langkah aktif pindah ke Dengar & kembangkan`);
       assert.deepEqual(withTake.primaryActions, ["ideas-continue"],
         `${testCase.label}: Lanjutkan adalah tindakan utama`);
-      assert.equal(withTake.emptyOpen, "false", `${testCase.label}: keadaan kosong tertutup`);
+      assert.equal(await page.locator("[data-action='ideas-try-sample']").isVisible(), false,
+        `${testCase.label}: contoh tidak bersaing dengan tindakan kartu take`);
 
       await page.locator("[data-action='ideas-use']").first().click();
       await page.waitForTimeout(200);
@@ -151,8 +153,7 @@ test("take satu sampai dua nada menjelaskan bahwa Kembangkan butuh minimal tiga 
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "networkidle", timeout: 20000 });
     await page.waitForFunction(() => Boolean(window.melodi?.commands), null, { timeout: 15000 });
-    await page.locator("[data-action='ideas-count-in']").uncheck();
-    await page.locator("[data-action='ideas-auto-stop']").uncheck();
+    await disableIdeasCountIn(page, { disableAutoStop: true });
     await page.locator("#ideas-record").click();
     const key = await page.locator("[data-pitch='60']").boundingBox();
     await page.mouse.move(key.x + key.width / 2, key.y + key.height / 2);

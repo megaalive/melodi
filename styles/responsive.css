@@ -384,6 +384,9 @@
   .studio .help-sheet-card{padding:var(--space-4);}
 }
 @media (width <= 46rem){
+  .studio .header-actions > .editor-tool-group{display:flex;flex:none;align-items:center;gap:2px;border:0;padding:0;}
+  .studio .header-actions > .editor-tool-group .editor-toolbar-label{display:none;}
+  .studio .header-actions > .editor-tool-group button{min-width:44px;min-height:44px;padding:0 0.3rem;font-size:var(--text-xs);}
   /* I1 Ide: keyboard dua oktaf digeser horizontal supaya target sentuh setiap
      tuts tetap >= 44px pada 390px; lapisan hitam di dalam track yang sama
      sehingga ikut ter-scroll dengan posisi dari indeks tuts putih. */
@@ -391,19 +394,18 @@
   .ideas-strip{gap:var(--space-2);}
   .ideas-takes{grid-template-columns:minmax(0,1fr);}
   .ideas-takes-panel{grid-template-columns:minmax(0,1fr);}
-  /* C2c HP: kartu take/hasil di atas keyboard. */
-  .ideas-board{display:flex;flex-direction:column;}
-  .ideas-takes-panel{order:-1;}
-  .ideas-keyboard-wrap{order:2;}
+  .ideas-pane{padding-inline:var(--space-2);}
+  .ideas-board{display:flex;flex-direction:column;align-items:stretch;}
+  .ideas-advanced-summary{display:none;}
   .ideas-keyboard{overflow-x:auto;overscroll-behavior-x:contain;}
   .ideas-keyboard-track{min-width:calc(var(--key-touch-min) * 14);}
   .app-shell .ideas-key{min-width:var(--key-touch-min);flex:0 0 auto;}
   .app-shell .ideas-key-black{min-width:0;width:calc(var(--key-touch-min) * 0.6);flex:0 0 auto;}
-  .app-shell .ideas-key-white{flex:1 0 var(--key-touch-min);}
+  .app-shell .ideas-key-white{flex:1 0 var(--key-touch-min);height:calc(var(--control-h) * 2.5);}
   .app-shell .ideas-key-black{width:calc(var(--key-touch-min) * 0.6);}
-  /* Label nada pada tombol hitam disembunyikan di layar sentuh: tingginya
-     sebaris token dan tidak terbaca, jadi hanya memenuhi tombol. */
-  .ideas-keyboard[data-labels="none"] .ideas-key-black .ideas-key-note{display:none;}
+  /* Di layar sentuh, singkirkan pintasan tombol fisik dan label sempit
+     pada tuts hitam. */
+  .ideas-keyboard[data-labels="none"] :is(.ideas-key-black .ideas-key-note,.ideas-keyboard-hint){display:none;}
   :root{--key-touch-min:44px;--control-h:44px;}
   .studio :is(button, summary, [role="button"]):not(.guitar-layout-group button){min-height:var(--control-h) !important;font-size:var(--text-md) !important;}
   .studio :is(input:not([type="range"]), select){min-height:var(--control-h) !important;font-size:var(--text-lg) !important;}
@@ -1258,6 +1260,9 @@
 }
 
 @media (width > 46rem) and (min-height:501px){
+  /* Score-only has no Piano Roll. Irama already has its own tool and Snap controls. */
+  .studio:is([data-view-mode="score"], [data-view-mode="lyrics"], [data-view-mode="drums"]) #editor-toolbar > .editor-tool-group,
+  .studio[data-view-mode="drums"] #editor-toolbar > label:has(#snap-select){display:none;}
   .studio .studio-core-controls:not([hidden]){display:flex;flex:0 0 44px;flex-wrap:nowrap;align-items:center;gap:var(--space-1);width:100%;height:44px;min-height:44px;padding:0 var(--space-1);overflow-x:auto;overflow-y:hidden;white-space:nowrap;}
   .studio .studio-core-controls > *{flex:0 0 auto;}
   .studio .studio-core-controls .history-buttons button{width:28px;min-width:28px;height:28px;min-height:28px;padding:var(--space-1);}

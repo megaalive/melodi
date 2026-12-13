@@ -17,10 +17,11 @@ function memoryStorage(seed = {}) {
   };
 }
 
-function makeHarness({ clock = 10, autoStop = true } = {}) {
+function makeHarness({ clock = 10, autoStop = true, outputLatency = 0, autoStopBarFactor = 0.01 } = {}) {
   let now = clock;
   const clicks = [];
   const previews = [];
+  const released = [];
   const song = createSong({
     id: "song-recording",
     title: "Ide",
@@ -35,12 +36,12 @@ function makeHarness({ clock = 10, autoStop = true } = {}) {
   });
   const player = {
     now: () => now,
-    outputLatency: () => 0,
+    outputLatency: () => outputLatency,
     contextState: () => "running",
     prime: async () => true,
     click: (atTime, accent) => { clicks.push({ atTime, accent }); return true; },
     noteOn: () => true,
-    noteOff: () => true,
+    noteOff(pitch) { released.push(pitch); return true; },
     noteOffAll: () => {},
     cancelPreview: () => true,
     playPreview: (notes, options) => { previews.push({ notes, options }); return true; }
@@ -53,7 +54,7 @@ function makeHarness({ clock = 10, autoStop = true } = {}) {
     getPlayer: () => player,
     storage: memoryStorage(),
     autoStopIdleMs: 40,
-    autoStopBarFactor: 0.01
+    autoStopBarFactor
   });
   view.setCountIn(false);
   view.setSnap("1/16");
@@ -61,6 +62,7 @@ function makeHarness({ clock = 10, autoStop = true } = {}) {
   return {
     view,
     previews,
+    released,
     advance(seconds) { now += seconds; },
     get clock() { return now; }
   };
@@ -116,6 +118,93 @@ test("hitung masuk hidup: jeda di bawah satu birama tidak digeser, di atas satu 
   const expected = rawFirst - Math.floor(rawFirst / bar) * bar;
   assert.ok(Math.abs(trimmed.notes[0].startTick - expected) <= 120,
     `jeda ${trimmed.notes[0].startTick} tick harus sisa dari kelipatan birama ${bar}`);
+});
+
+test("equal-length recordings keep separate identities and only the newest five takes", async () => {
+  const h = makeHarness({ autoStop: false });
+  const { view } = h;
+  async function record(pitch) {
+    await view.startRecording();
+    view.noteOn(pitch);
+    h.advance(0.25);
+    view.noteOff();
+    return view.stopRecording();
+  }
+
+  const first = await record(60);
+  const second = await record(62);
+  assert.notEqual(first.id, second.id);
+  assert.deepEqual(view.state.takes.map(take => take.notes[0].pitch), [62, 60]);
+
+  const sample = view.loadSampleTake();
+  assert.equal(view.loadSampleTake().id, sample.id, "the sample still replaces the same sample card");
+  assert.deepEqual(view.state.takes.map(take => take.id), [sample.id, second.id, first.id]);
+  const later = [];
+  for (const pitch of [64, 65, 67]) later.push(await record(pitch));
+  assert.deepEqual(view.state.takes.map(take => take.id), [...later.reverse().map(take => take.id), sample.id, second.id]);
+  view.suspend();
+});
+
+test("manual Stop records the held final note using the compensated audio clock", async () => {
+  const h = makeHarness({ autoStop: false, outputLatency: 0.125 });
+  const { view } = h;
+  view.setCountIn(true);
+  view.setQuantize("off");
+  await view.startRecording();
+  h.advance(2.25);
+  view.pressKey("d");
+  h.advance(0.25);
+  view.releaseKey("d");
+  h.advance(0.375);
+  view.pressKey("a");
+  h.advance(0.375);
+  const take = view.stopRecording();
+
+  assert.deepEqual(take.notes, [
+    { pitch: 64, startTick: 120, durationTicks: 240 },
+    { pitch: 60, startTick: 720, durationTicks: 360 }
+  ]);
+  assert.equal(view.state.openPitch, null);
+  assert.deepEqual(h.released, [64, 60], "Stop releases the still-held monitor voice");
+  view.releaseKey("a");
+  assert.equal(view.stopRecording(), null);
+  assert.deepEqual(h.released, [64, 60]);
+  assert.deepEqual(view.state.takes, [take]);
+  assert.equal(h.previews.length, 1);
+  view.suspend();
+});
+
+test("a fixed two-bar timer stops at the deadline and closes a held note only once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = makeHarness({ autoStopBarFactor: 1 });
+  const { view } = h;
+  view.setAutoStopBars(2);
+  view.setQuantize("off");
+  await view.startRecording();
+  view.noteOn(64);
+  h.advance(0.25);
+  t.mock.timers.tick(250);
+  view.noteOff();
+  h.advance(3);
+  t.mock.timers.tick(3000);
+  assert.equal(view.state.recording, true);
+  view.noteOn(60);
+  h.advance(0.75);
+  t.mock.timers.tick(750);
+
+  assert.equal(view.state.recording, false);
+  assert.equal(view.state.takes.length, 1);
+  assert.deepEqual(view.state.takes[0].notes, [
+    { pitch: 64, startTick: 0, durationTicks: 240 },
+    { pitch: 60, startTick: 3120, durationTicks: 720 }
+  ]);
+  view.noteOff();
+  assert.equal(view.stopRecording(), null);
+  t.mock.timers.tick(4000);
+  assert.equal(view.state.takes.length, 1);
+  assert.deepEqual(h.released, [64, 60]);
+  assert.equal(h.previews.length, 1);
+  view.suspend();
 });
 
 test("berhenti otomatis menutup rekaman dan memutar take sekali", async () => {

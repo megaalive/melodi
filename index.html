@@ -7,9 +7,9 @@
     <meta name="melodi-build" content="20261003.99">
     <title>Melodi</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles/app.css?v=20261003.99&amp;ux=20261213.1">
+    <link rel="stylesheet" href="./styles/app.css?v=20261003.99&amp;ux=20261213.3">
     <script defer src="./vendor/abcjs/abcjs-basic-min.js?v=20261003.74"></script>
-    <script type="module" src="./src/app.js?v=20261003.99&amp;patch=20261012.1&amp;notation=20261012.2&amp;project=20261213.1&amp;rhythm=20261213.1&amp;playback=20261213.2"></script>
+    <script type="module" src="./src/app.js?v=20261003.99&amp;patch=20261012.1&amp;notation=20261012.2&amp;project=20261213.1&amp;rhythm=20261213.1&amp;playback=20261213.2&amp;entry=20261213.3"></script>
   </head>
   <body class="studio">
     <header class="page-header">
@@ -178,27 +178,22 @@
                 <output class="ideas-readout" data-entity="ideas-readout" aria-live="polite"></output>
               </div>
             </div>
-            <ol class="ideas-steps" data-entity="ideas-steps" data-step="empty" data-aria-copy="ideasStepsLabel">
-              <li class="ideas-step" data-entity="ideas-step" data-step="record" data-copy="ideasStepRecord"></li>
-              <li class="ideas-step" data-entity="ideas-step" data-step="develop" data-copy="ideasStepDevelop"></li>
-              <li class="ideas-step" data-entity="ideas-step" data-step="use" data-copy="ideasStepUse"></li>
-            </ol>
-            <div class="ideas-empty" data-entity="ideas-empty" data-open="true">
-              <ol class="ideas-empty-list">
-                <li data-copy="ideasEmptyStepOne"></li>
-                <li data-copy="ideasEmptyStepTwo"></li>
-                <li data-copy="ideasEmptyStepThree"></li>
-              </ol>
-              <button type="button" class="secondary" data-action="ideas-try-sample" data-copy="ideasTrySample"></button>
-            </div>
+            <p class="ideas-hint" data-entity="ideas-empty-hint" data-copy="ideasEmptyHint"></p>
             <div class="ideas-strip" role="group" data-aria-copy="ideasStripLabel">
               <button type="button" id="ideas-record" class="ideas-record" data-action="ideas-record" data-copy="ideasRecord" aria-pressed="false"></button>
+              <button type="button" class="secondary" data-action="ideas-try-sample" data-copy="ideasTrySample"></button>
               <p class="ideas-audio-chip" data-entity="ideas-audio-state" data-state="pending" role="status" aria-live="polite" data-copy="ideasAudioTap"></p>
-              <label class="ideas-toggle"><input type="checkbox" data-action="ideas-count-in" checked><span data-copy="ideasCountInLabel"></span></label>
-              <label class="ideas-toggle"><input type="checkbox" data-action="ideas-auto-stop" checked><span data-copy="ideasAutoStopLabel"></span></label>
+              <p class="ideas-record-banner" data-entity="ideas-record-banner" role="status" aria-live="polite" hidden></p>
+              <p class="ideas-meter"><span data-copy="ideasTempoLabel"></span> <output data-entity="ideas-tempo"></output> <span class="muted">BPM</span></p>
+              <p class="ideas-status" data-entity="ideas-status" role="status" aria-live="polite"></p>
+              <button type="button" class="secondary" data-action="undo" data-copy="undoButton" aria-label="Batalkan perubahan terakhir" title="Batalkan perubahan terakhir" data-focus-key="undo-ideas"></button>
+            </div>
+            <div class="ideas-options">
               <details class="ideas-advanced" data-entity="ideas-advanced">
                 <summary><span data-copy="ideasAdvancedLabel"></span> <span class="ideas-advanced-summary" data-entity="ideas-advanced-summary"></span></summary>
                 <div class="ideas-advanced-body">
+                  <label class="ideas-toggle"><input type="checkbox" data-action="ideas-count-in" checked><span data-copy="ideasCountInLabel"></span></label>
+                  <label class="ideas-toggle"><input type="checkbox" data-action="ideas-auto-stop" checked><span data-copy="ideasAutoStopLabel"></span></label>
                   <label class="ideas-field"><span data-copy="ideasAutoStopBarsLabel"></span>
                     <select data-action="ideas-auto-stop-bars">
                       <option value="0" data-copy="ideasAutoStopBarsFree"></option>
@@ -229,12 +224,20 @@
                   </div>
                 </div>
               </details>
-              <p class="ideas-record-banner" data-entity="ideas-record-banner" role="status" aria-live="polite" hidden></p>
-              <p class="ideas-meter"><span data-copy="ideasTempoLabel"></span> <output data-entity="ideas-tempo"></output> <span class="muted">BPM</span></p>
-              <p class="ideas-status" data-entity="ideas-status" role="status" aria-live="polite"></p>
-              <button type="button" class="secondary" data-action="undo" data-copy="undoButton" aria-label="Batalkan perubahan terakhir" title="Batalkan perubahan terakhir" data-focus-key="undo-ideas"></button>
+              <details class="ideas-help" data-entity="ideas-help">
+                <summary data-copy="ideasHelpLabel"></summary>
+                <ol class="ideas-steps" data-entity="ideas-steps" data-step="empty" data-aria-copy="ideasStepsLabel">
+                  <li class="ideas-step" data-entity="ideas-step" data-step="record" data-copy="ideasStepRecord"></li>
+                  <li class="ideas-step" data-entity="ideas-step" data-step="develop" data-copy="ideasStepDevelop"></li>
+                  <li class="ideas-step" data-entity="ideas-step" data-step="use" data-copy="ideasStepUse"></li>
+                </ol>
+                <ol class="ideas-empty-list">
+                  <li data-copy="ideasEmptyStepOne"></li>
+                  <li data-copy="ideasEmptyStepTwo"></li>
+                  <li data-copy="ideasEmptyStepThree"></li>
+                </ol>
+              </details>
             </div>
-            <p class="ideas-hint" data-entity="ideas-empty-hint" data-copy="ideasEmptyHint"></p>
             <p class="ideas-hint muted" data-entity="ideas-mono-hint" data-copy="ideasMonophonicHint" hidden></p>
             <div class="ideas-toast" data-entity="ideas-toast" role="status" aria-live="polite" data-state="hidden" hidden>
               <span data-entity="ideas-toast-text" data-copy="ideasToastAdded"></span>
@@ -245,8 +248,8 @@
                 <div class="ideas-keyboard-head">
                   <p class="ideas-meter"><span data-copy="ideasKeyboardLabel"></span> <output data-entity="ideas-octave"></output></p>
                   <div class="ideas-octave-shift" role="group" data-aria-copy="ideasKeyboardLabel">
-                    <button type="button" class="secondary" data-action="ideas-octave-down" data-copy="ideasKeyboardOctaveDown" data-aria-copy="ideasKeyboardOctaveDown"></button>
-                    <button type="button" class="secondary" data-action="ideas-octave-up" data-copy="ideasKeyboardOctaveUp" data-aria-copy="ideasKeyboardOctaveUp"></button>
+                    <button type="button" class="secondary" data-action="ideas-octave-down" data-copy="ideasKeyboardOctaveDown" data-aria-copy="ideasLowerOctave"></button>
+                    <button type="button" class="secondary" data-action="ideas-octave-up" data-copy="ideasKeyboardOctaveUp" data-aria-copy="ideasRaiseOctave"></button>
                   </div>
                 </div>
                 <div class="ideas-keyboard" data-entity="ideas-keyboard" data-aria-copy="ideasKeyboardLabel" tabindex="0" role="group"></div>
@@ -344,7 +347,7 @@
                   </svg>
                 </div>
                 <div id="piano-roll-empty" class="roll-empty" data-entity="roll-empty" hidden>
-                  <p class="roll-empty-hint" data-copy="emptyRollHint"></p>
+                  <p id="roll-empty-hint" class="roll-empty-hint" aria-live="polite"></p>
                   <button type="button" class="roll-empty-dismiss" data-action="dismiss-roll-hint" data-aria-copy="closeButton"></button>
                 </div>
               </div>
@@ -370,6 +373,10 @@
                 </div>
                 <p id="score-status" class="muted" role="status" aria-live="polite" aria-atomic="true" data-entity="score-status"></p>
               </div>
+            </div>
+            <div id="score-empty-guide" class="score-empty-guide" hidden>
+              <p data-copy="emptyScoreHint"></p>
+              <button type="button" data-action="start-score-in-roll" data-copy="emptyScoreAction"></button>
             </div>
             <div id="score-scroll" class="score-scroll" role="region" tabindex="0" data-aria-copy="scoreRegionLabel">
               <div id="score" data-renderer="abcjs" data-layout="flow"></div>

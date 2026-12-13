@@ -627,6 +627,11 @@ export function createStudioWorkspace(commands, translate, onError, {
         : mode === 'score' || mode === 'lyrics' || mode === 'combined' && !phone.matches ? 'notation'
           : 'edit';
   }
+  function syncPhoneEditorTools(workspace) {
+    if (!phone.matches || shortLandscape.matches) return;
+    const home = workspace === 'edit' ? headerActions : editorSettings;
+    if (editorTools.parentElement !== home) home.prepend(editorTools);
+  }
   // Panel dock milik workspace lain; Ide memakai panel Edit.
   function panelWorkspaceFor(workspace) {
     return workspace === 'ideas' ? 'edit' : workspace;
@@ -993,6 +998,7 @@ export function createStudioWorkspace(commands, translate, onError, {
       }
     }
     if (extraWide.matches) transportSettings.append(loopToggle);
+    syncPhoneEditorTools(workspaceForMode());
     syncWideWorkspaceHeading(commands.getState().view.mode);
     arrangePanelSlots();
     syncDockSlots();
@@ -1416,6 +1422,7 @@ export function createStudioWorkspace(commands, translate, onError, {
     syncGuitarZoneControls();
     syncWideWorkspaceHeading(mode);
     document.body.dataset.studioWorkspace = activeWorkspace;
+    syncPhoneEditorTools(activeWorkspace);
     // Bar kontrol Edit ikut disembunyikan setiap kali mode Ide aktif, bukan
     // hanya saat breakpoint berubah, karena mode bisa berganti kapan saja.
     coreControls.hidden = !coreControlsVisible || ideasWorkspace;
