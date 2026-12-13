@@ -902,7 +902,9 @@ function currentCycle(tick) {
     seek(tick, options) { reanchor(tick, options.tempo, options.loop, options.playing); },
     updateTempo(nextTempo, tick, shouldPlay) { reanchor(tick, nextTempo, loop, shouldPlay); },
     updateLoop(nextLoop, tick, shouldPlay) { reanchor(tick, tempo, nextLoop, shouldPlay); },
-    songChanged(tick, nextLoop = loop) { reanchor(wrapLoopTick(tick, nextLoop), tempo, nextLoop, playing); },
+    songChanged(tick, nextLoop = loop, nextTempo = tempo) {
+      reanchor(wrapLoopTick(tick, nextLoop), nextTempo, nextLoop, playing);
+    },
     mixChanged(tick, nextLoop = loop) { reanchor(wrapLoopTick(tick, nextLoop), tempo, nextLoop, playing); },
     playPreview,
     now() {

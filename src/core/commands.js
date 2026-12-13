@@ -2,7 +2,7 @@ import { automaticLoopEndTick, barRangeAtTick, chordSnapTicks } from "./timeline
 import { cloneData, createBlankSong, createId, createSong, MelodiError, SUPPORTED_CHORD_QUALITIES } from "./model.js?v=20261003.99";
 import { DEFAULT_EDITOR_TOOL, DEFAULT_ROLL_ZOOM, DEFAULT_SNAP, EDITOR_TOOLS, MAX_ROLL_ZOOM, MIN_ROLL_ZOOM, SNAP_TICKS } from "./editor.js";
 import { createAgentSnapshot } from "./snapshot.js?v=20261003.99&project=20261213.1";
-import { projectPlaybackState, validateLoop, validateTempo, validateTick, wrapLoopTick } from "../audio/transport.js?v=20261003.99&rhythm=20261213.1";
+import { projectPlaybackState, songProjection, validateLoop, validateTempo, validateTick, wrapLoopTick } from "../audio/transport.js?v=20261003.99&rhythm=20261213.1";
 import { createGenerationContext } from "../generation/context.js";
 import { generateGap as generateGapCandidates } from "../generation/generator.js";
 import { ideaDevelop } from "../generation/ideas.js?v=20261003.99";
@@ -129,15 +129,19 @@ export function createCommands(initialSong, {
     if (selection && selection.endTick > selection.startTick) {
       return { startTick: selection.startTick, endTick: selection.endTick };
     }
-    // Most playback frames have no selected notes. Avoid walking the whole
-    // song in getPlaybackView() just to discover an empty selection.
     if (selectedNoteIds.length) {
-      const selected = new Set(selectedNoteIds);
-      const notes = song.notes.filter((note) => selected.has(note.id));
-      if (notes.length) return {
-        startTick: Math.min(...notes.map((note) => note.startTick)),
-        endTick: Math.max(...notes.map((note) => note.startTick + note.durationTicks))
-      };
+      // Playback has already projected this canonical song. Look up only the
+      // selected IDs; commits and history replace the indexed song object.
+      const { noteById } = songProjection(song);
+      let startTick = Infinity;
+      let endTick = 0;
+      for (const id of selectedNoteIds) {
+        const note = noteById.get(id);
+        if (!note) continue;
+        startTick = Math.min(startTick, note.startTick);
+        endTick = Math.max(endTick, note.startTick + note.durationTicks);
+      }
+      if (startTick !== Infinity) return { startTick, endTick };
     }
     return harmonyRange ? cloneData(harmonyRange) : barRangeAtTick(song, Math.max(0, Math.floor(playback.currentTick)));
   }
@@ -429,7 +433,8 @@ export function createCommands(initialSong, {
     if (playback.status === "playing" && audioPlayer) {
       try { tick = audioPlayer.getPosition(); } catch {}
     }
-    updatePlayerSafely(() => audioPlayer?.songChanged(tick, playback.loop));
+    // The tick comes from the old clock; reinstall the restored tempo and loop together.
+    updatePlayerSafely(() => audioPlayer?.songChanged(tick, playback.loop, song.timing.tempo));
     notifyChange("song");
     return cloneData(song);
   }

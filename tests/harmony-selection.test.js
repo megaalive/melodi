@@ -49,6 +49,39 @@ test("explicit note selection and range outrank clicked context and invalidate s
   c.selectRange(0, 2000); assert.deepEqual(c.getState().harmonyRange, { startTick: 0, endTick: 2000 });
   c.clearSelection(); assert.deepEqual(c.getState().harmonyRange, { startTick: 2880, endTick: 4320 });
 });
+test("playback harmony range follows selected note bounds across edits and keeps fallback priority", () => {
+  const c = setup();
+  const [left, right] = c.getSong().notes;
+  const clicked = { startTick: 2880, endTick: 4320 };
+  const range = () => c.getPlaybackView().harmonyRange;
+  c.setHarmonyRange(clicked.startTick, clicked.endTick);
+  assert.deepEqual(range(), clicked);
+
+  c.selectNotes([right.id, left.id]);
+  const selectedRange = { startTick: left.startTick, endTick: right.startTick + right.durationTicks };
+  assert.deepEqual(range(), selectedRange);
+  assert.throws(() => c.selectNotes([right.id, right.id]), { code: "duplicate-reference" });
+  assert.throws(() => c.selectNotes(["missing"]), { code: "note-not-found" });
+  assert.deepEqual(range(), selectedRange);
+
+  c.updateNote(left.id, { startTick: 3000, durationTicks: 1000 });
+  assert.deepEqual(range(), { startTick: right.startTick, endTick: 4000 });
+  c.deleteNote(left.id);
+  const rightRange = { startTick: right.startTick, endTick: right.startTick + right.durationTicks };
+  assert.deepEqual(range(), rightRange);
+
+  c.undo();
+  assert.deepEqual(range(), clicked, "undo clears runtime note selection");
+  c.selectNotes([left.id]);
+  assert.deepEqual(range(), { startTick: 3000, endTick: 4000 }, "undo reads the restored song's index");
+  c.selectRange(right.startTick + 1, right.startTick + 2);
+  assert.deepEqual(range(), { startTick: right.startTick + 1, endTick: right.startTick + 2 });
+  c.selectRange(right.startTick + 1, right.startTick + 1);
+  assert.deepEqual(range(), rightRange, "a zero-length range does not override its selected note");
+  c.clearSelection();
+  assert.deepEqual(range(), clicked);
+});
+
 test("pending range survives ordinary commits and undo while selected chord reconciles edit/delete/load", () => {
   const c = setup(); c.setHarmonyRange(1440, 2880); c.setSongTitle("Pending"); c.undo();
   assert.deepEqual(c.getState().harmonyRange, { startTick: 1440, endTick: 2880 });

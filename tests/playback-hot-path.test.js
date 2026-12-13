@@ -5,54 +5,9 @@ import { setCloneProbe, createSong } from "../src/core/model.js";
 import { planNoteEvents, planPercussionEvents } from "../src/audio/transport.js";
 import { planHarmonyEvents, planBassEvents } from "../src/harmony/sketch.js";
 import { createAudioPlayer } from "../src/audio/player.js";
+import { playbackFixture as fixture } from "./helpers/playback-fixture.js";
 
 const PPQ = 480;
-
-function fixture(barCount = 8, notesPerBar = 4) {
-  const notes = [];
-  for (let bar = 0; bar < barCount; bar += 1) {
-    for (let index = 0; index < notesPerBar; index += 1) {
-      notes.push({
-        id: `note-${bar}-${index}`,
-        pitch: 60 + ((bar + index) % 12),
-        startTick: bar * 4 * PPQ + Math.floor((index * 4 * PPQ) / notesPerBar),
-        durationTicks: Math.floor((4 * PPQ) / notesPerBar) - 24,
-        source: "user",
-        anchor: false,
-        locked: false
-      });
-    }
-  }
-  const events = [];
-  for (let bar = 0; bar < barCount; bar += 1) {
-    for (let index = 0; index < 4; index += 1) {
-      events.push({
-        id: `hit-${bar}-${index}`,
-        pieceId: index % 2 === 0 ? "kick" : "snare",
-        startTick: bar * 4 * PPQ + index * PPQ,
-        velocity: 90,
-        articulation: "normal"
-      });
-    }
-  }
-  return {
-    id: "song-perf",
-    title: "Perf",
-    key: "C",
-    scale: { name: "major", intervals: [0, 2, 4, 5, 7, 9, 11] },
-    timing: { ppq: PPQ, tempo: 120, timeSignature: { numerator: 4, denominator: 4 } },
-    mix: { melody: 1, percussion: { "track-perf": { kick: 1, snare: 1 } } },
-    sketch: { harmony: { style: "block", volume: 1 }, bass: { style: "root", volume: 1 } },
-    lyrics: { rawText: "", syllables: [] },
-    sections: [{ id: "section-perf", name: "Verse", phraseIds: [] }],
-    phrases: [],
-    notes,
-    chords: [
-      { id: "chord-0", rootPitchClass: 0, quality: "major", startTick: 0, durationTicks: 8 * PPQ, locked: false }
-    ],
-    tracks: [{ id: "track-perf", kind: "percussion", role: "drums", kitId: "gm-standard", events }]
-  };
-}
 
 function deepFreeze(value) {
   if (value === null || typeof value !== "object" || Object.isFrozen(value)) return value;
@@ -107,6 +62,35 @@ test("playing never clones the song for the scheduler", async () => {
     assert.equal(clonesDuringTicks, 0,
       `cloneData dipanggil ${clonesDuringTicks} kali selama tick playback`);
   });
+});
+
+test("selected harmony playback frames do not scan the warm canonical note array", async () => {
+  const ref = {};
+  const commands = createCommands(fixture(256, 16), { audioPlayerFactory: fakePlayerFactory(ref) });
+  await commands.play();
+  commands.selectNotes(["note-128-8"]);
+  const expected = { startTick: 128 * 4 * PPQ + 960, endTick: 128 * 4 * PPQ + 1056 };
+  assert.deepEqual(commands.getPlaybackView().harmonyRange, expected); // Warm projection for this song.
+  const song = commands.peekSong();
+  const notes = song.notes;
+  let noteReads = 0;
+  // Observe numeric array reads without changing any note, order or cache key.
+  song.notes = new Proxy(notes, {
+    get(target, key, receiver) {
+      if (typeof key === "string" && /^\d+$/.test(key)) noteReads += 1;
+      return Reflect.get(target, key, receiver);
+    }
+  });
+  try {
+    for (let frame = 0; frame < 300; frame += 1) {
+      ref.position = frame * 29;
+      ref.callbacks.onPosition(ref.position);
+      assert.deepEqual(commands.getPlaybackView().harmonyRange, expected);
+    }
+    assert.equal(noteReads, 0, "warm frames must not visit the canonical note array");
+  } finally {
+    song.notes = notes;
+  }
 });
 
 test("the player reads the canonical song by reference and never mutates it", () => {
