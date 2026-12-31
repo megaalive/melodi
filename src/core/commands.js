@@ -1,7 +1,7 @@
 import { automaticLoopEndTick, barRangeAtTick, chordSnapTicks } from "./timeline.js?v=20261003.99&rhythm=20261213.1";
 import { cloneData, createBlankSong, createId, createSong, MelodiError, SUPPORTED_CHORD_QUALITIES } from "./model.js?v=20261003.99";
 import { DEFAULT_EDITOR_TOOL, DEFAULT_ROLL_ZOOM, DEFAULT_SNAP, EDITOR_TOOLS, MAX_ROLL_ZOOM, MIN_ROLL_ZOOM, SNAP_TICKS } from "./editor.js";
-import { createAgentSnapshot } from "./snapshot.js?v=20261003.99&project=20261213.1";
+import { createAgentSnapshot } from "./snapshot.js?v=20261003.99&project=20261213.1&song=2";
 import { projectPlaybackState, songProjection, validateLoop, validateTempo, validateTick, wrapLoopTick } from "../audio/transport.js?v=20261003.99&rhythm=20261213.1";
 import { createGenerationContext } from "../generation/context.js";
 import { generateGap as generateGapCandidates } from "../generation/generator.js";

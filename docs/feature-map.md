@@ -1,5 +1,7 @@
 # Feature map — Putaran 2, baseline and PR13–16 build 20261003.79
 
+For current song links, expressive controls, Studio actions and sharing limits, see the [composition feature guide](compose.md) and [agent instructions](../AGENTS.md).
+
 The historical inventory below records the default-state route to each implemented user feature before PR13, at build 20261003.78. It is derived from `src/core/snapshot.js` (`AVAILABLE_ACTIONS`), UI `data-action` hooks, `README.md`, and `PLAN.md`. Missing or misrouted controls in that table are before-state findings. Current routes and verified operation budgets for build 20261003.79 follow the baseline; full local measurements are in the [PR13–16 audit](ui-audit.md#putaran-2-pr1316--guitar-dock-dan-kontrol-yang-terjangkau).
 
 ## Counting rules

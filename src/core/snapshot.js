@@ -3,6 +3,13 @@ import { getActiveSyllableId } from "./lyrics.js";
 
 const AVAILABLE_ACTIONS = Object.freeze([
   "getSong",
+  "applyDrumGroovePreset",
+  "mapLyricsToNotes",
+  "generateHarmonyProgression",
+  "getHarmonyProgression",
+  "chooseHarmonyProgressionChord",
+  "clearHarmonyProgression",
+  "applyHarmonyProgression",
   "suggestHarmony",
   "getHarmonyState",
   "selectHarmonyCandidate",

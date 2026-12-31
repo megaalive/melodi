@@ -1,0 +1,27 @@
+title=Pagi Baru
+bpm=96
+meter=4/4
+key=C
+transpose=2
+bend=3:whole-release,8:0/0:0.35/1.5:0.65/1.5:1/0
+vibrato=3:subtle,11:5.8:0.24:0.3
+volume=1:0.8,3:0.9,11:0.75
+pan=1:-0.15,8:0.15
+duration=11:1680
+anchor=1,4,11
+lock=3
+phrases=1-6,7-11
+sections=1:Tanya,2:Jawab
+lyrics=Pagi baru
+syllables=1:Pa,2-3:gi,4:ba,5-6:ru
+chords=C:0:1920:lock,F:1920:1920,G:3840:1920,C:5760:1920
+drums=soft
+hits=crash:0:72:accent,high-tom:5040:76:normal:180:-0.3:2,mid-tom:5280:68:ghost,low-tom:5520:85
+harmony=arpeggio
+bass=root-fifth
+mix=melody:0.95,harmony:0.8,bass:0.65,snare:0.6,crash:0.45
+
+N E4:360 G4 C5 -
+N A4 C5 R A4
+N B4 D5@435:480 C5 B4
+N C5

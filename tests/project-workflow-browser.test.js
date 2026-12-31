@@ -167,8 +167,16 @@ test("a readable agent link plays, preserves the draft and re-shares edits in St
   const { page, url } = await openStudio(t);
   await page.evaluate(() => window.melodi.commands.setSongTitle("Local draft"));
   await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.song?.title === "Local draft", DRAFT_STORAGE_KEY);
-  await page.goto(url + "?song=Dm.D4.F4.A4.-,A.Cs5.D5&title=Hujan&drums=soft&bpm=84");
+  await page.goto(url + "?song=Dm.D4:360.F4.A4.-,A.Cs5.D5&title=Hujan&drums=pop&bpm=84&transpose=2&bend=3:whole-release&vibrato=3:subtle&lyrics=Pagi&syllables=auto");
   await page.waitForFunction(() => window.melodi?.commands.getSong().title === "Hujan");
+  const inspect = () => page.evaluate(() => {
+    const song = window.melodi.commands.getSong();
+    return [song.key, song.notes[0].pitch, song.notes[0].durationTicks, song.chords[0].rootPitchClass,
+      song.notes[2].pitchBend[1].semitones, song.notes[2].vibrato.rateHz,
+      song.lyrics.syllables.length, song.tracks[0].events.length];
+  });
+  const initial = await inspect();
+  assert.deepEqual(initial, ["Em", 64, 360, 4, 2, 5.5, 2, 24]);
   assert.equal(await page.locator("#shared-source").evaluate(node => node.hidden), false);
   await page.locator("#play").click();
   await page.waitForFunction(() => window.melodi.getState().playback.currentTick > 0);
@@ -181,5 +189,7 @@ test("a readable agent link plays, preserves the draft and re-shares edits in St
   assert.ok(new URL(link).searchParams.has("m"));
   await page.goto(link);
   await page.waitForFunction(() => window.melodi?.commands.getSong().title === "Edited Hujan");
+  assert.deepEqual(await inspect(), initial);
+  assert.deepEqual([...new URL(link).searchParams.keys()], ["m"]);
   assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).song.title, DRAFT_STORAGE_KEY), "Local draft");
 });
