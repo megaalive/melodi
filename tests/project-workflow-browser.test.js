@@ -162,3 +162,24 @@ test("Enter in the tempo field commits one edit that a single Undo restores", as
   assert.equal(await page.evaluate(() => window.melodi.commands.getSong().timing.tempo), 104);
   assert.equal(await tempo.inputValue(), "104");
 });
+
+test("a readable agent link plays, preserves the draft and re-shares edits in Studio format", async (t) => {
+  const { page, url } = await openStudio(t);
+  await page.evaluate(() => window.melodi.commands.setSongTitle("Local draft"));
+  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.song?.title === "Local draft", DRAFT_STORAGE_KEY);
+  await page.goto(url + "?song=Dm.D4.F4.A4.-,A.Cs5.D5&title=Hujan&drums=soft&bpm=84");
+  await page.waitForFunction(() => window.melodi?.commands.getSong().title === "Hujan");
+  assert.equal(await page.locator("#shared-source").evaluate(node => node.hidden), false);
+  await page.locator("#play").click();
+  await page.waitForFunction(() => window.melodi.getState().playback.currentTick > 0);
+  await page.locator("#stop").click();
+  const link = await page.evaluate(() => {
+    window.melodi.commands.setSongTitle("Edited Hujan");
+    return window.melodi.commands.getShareUrl();
+  });
+  assert.equal(new URL(link).searchParams.has("song"), false);
+  assert.ok(new URL(link).searchParams.has("m"));
+  await page.goto(link);
+  await page.waitForFunction(() => window.melodi?.commands.getSong().title === "Edited Hujan");
+  assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).song.title, DRAFT_STORAGE_KEY), "Local draft");
+});
