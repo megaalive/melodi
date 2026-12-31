@@ -27,7 +27,8 @@ import { createDraftPersistence } from "./storage/draft.js?v=20261003.99&project
 import { createBrowserLibrary } from "./storage/browser-library.js?v=20261003.99&project=20261213.1";
 import { readUiPreferences, writeUiPreferences } from "./storage/ui-preferences.js?v=20261003.99";
 import { createIdeaBoard } from "./storage/idea-board.js?v=20261003.99";
-import { createShareUrl, decodeShareLocation } from "./io/share.js?v=20261003.99";
+import { createShareUrl, decodeShareLocation } from "./io/share.js?v=20261003.99&song=1";
+import { clearSongText } from "./io/song-text.js?v=1";
 import { deserializeProject, serializeProject } from "./core/serialization.js?v=20261003.99";
 import { saveProjectFile as saveSerializedProjectFile } from "./io/project-file.js?v=20261003.99";
 import { createPerfProbe, perfEnabled } from "./ui/perf.js?v=20261003.99";
@@ -1800,6 +1801,7 @@ function clearShareLocation() {
   try {
     const url = new URL(globalThis.location.href);
     url.searchParams.delete("m");
+    clearSongText(url.searchParams);
     url.hash = "";
     globalThis.history?.replaceState?.(null, "", url.toString());
   } catch {}
@@ -2156,6 +2158,7 @@ const persistence = createDraftPersistence({
 });
 const draft = persistence.load();
 let sharedSong = null;
+let songTextError = "";
 try {
   sharedSong = await decodeShareLocation(globalThis.location);
   if (sharedSong) {
@@ -2164,6 +2167,7 @@ try {
   }
 } catch (error) {
   shareLoadStatus = error?.code ?? "invalid";
+  if (shareLoadStatus === "invalid-song-text") songTextError = error.message;
 }
 
 // I3: papan ide bertahan di localStorage dan bukan bagian dari Song.
@@ -3724,6 +3728,7 @@ const wideDisclosureLayout = window.matchMedia?.("(min-width: 68rem)");
 wideDisclosureLayout?.addEventListener?.("change", render);
 render();
 if (shareLoadStatus === "loaded") announce("shareLoaded");
+else if (songTextError) announce(translate("shareInvalid") + " " + songTextError, "error");
 else if (shareLoadStatus !== "none") announce("shareInvalid", "error");
 else if (draft.status === "restored") announce("draftRestored");
 else if (draft.status === "invalid") announce("draftInvalid", "error");

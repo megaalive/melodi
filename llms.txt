@@ -1,0 +1,29 @@
+# Melodi — compose a playable link / buat tautan lagu
+
+Reply with a clickable URL, then say “Tekan Play”. No tools required.
+Copy the shape below and replace the music. One line, no spaces or ellipses.
+
+https://megaalive.github.io/melodi/?song=C.E4.G4.C5.-,F.A4.C5.R.A4,G.B4.D5.C5.B4,C.C5&title=Pagi+Baru&bpm=96
+
+- Comma = next bar (birama). Dot = next item. First item = chord (akor).
+- Each bar divides evenly among the items after the chord. Start with four.
+- C.E4.G4.C5.- means C major with E4 G4 C5 hold. C.C5 holds C5 all bar.
+- R = rest (jeda). - = hold the immediately preceding note (tahan), even across bars.
+- A through G with octave, e.g. A4, Bb4, Fs4. Use s for sharp, never a literal #.
+- Chords use no octave. Examples: C, Dm, Bb, Fsm, Bdim, Caug. No seventh chords.
+- Use 1–64 bars, at most 16 slots per bar, at least one sounding note overall.
+  Choose 1, 2, 3, 4, 6, 8, 12 or 16 slots for an exact subdivision in all meters.
+
+Append optional settings once each using &name=value. Defaults listed first.
+- title=Melodi (URL encode text, + for spaces, maximum 120 characters)
+- bpm=96 (20–300, integer quarter notes per minute)
+- meter=4/4 or 3/4 or 6/8 (try six slots in 6/8)
+- key=first chord's root and mode, or set C, Dm, Bb, Fsm etc. This labels the key and does not transpose notes.
+- harmony=arpeggio or block
+- bass=root or root-fifth
+- drums=off or soft
+
+For 4/4 at 96 BPM, 24 bars last one minute. Keep a motif, change the response.
+Do not invent encoded ?m= data. Studio Share captures edits in that format.
+Node 22+ from repo root: node tools/compose.mjs "C.C4.E4.G4.-,F.A4,G.B4,C.C5"
+Guide: https://github.com/megaalive/melodi/blob/main/AGENTS.md

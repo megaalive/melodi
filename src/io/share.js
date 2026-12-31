@@ -1,5 +1,7 @@
 import { PPQ, createId, createSong, MelodiError } from "../core/model.js?v=20261003.99";
 
+import { clearSongText, parseSongText } from "./song-text.js?v=1";
+
 export const SHARE_FORMAT = "melodi-share";
 export const SHARE_VERSION = 7;
 const SUPPORTED_SHARE_VERSIONS = new Set([1, 2, 3, 4, 5, 6, 7]);
@@ -416,6 +418,7 @@ export async function decodeSharePayload(payload, {
 export async function createShareUrl(song, href = globalThis.location?.href ?? "https://example.invalid/", options = {}) {
   const url = new URL(href);
   const payload = await encodeSharePayload(song, options);
+  clearSongText(url.searchParams);
   url.searchParams.set(SHARE_HASH_KEY, payload);
   url.searchParams.delete("utm_source");
   url.searchParams.delete("utm_medium");
@@ -438,5 +441,10 @@ export async function decodeShareLocation(locationLike = globalThis.location, op
   const queryPayload = searchParams.get(SHARE_HASH_KEY);
   if (queryPayload) return decodeSharePayload(queryPayload, options);
 
-  return decodeShareHash(typeof locationLike?.hash === "string" ? locationLike.hash : "", options);
+  const hash = typeof locationLike?.hash === "string" ? locationLike.hash : "";
+  const legacy = await decodeShareHash(hash, options);
+  if (legacy) return legacy;
+  if (!searchParams.has("song")) return null;
+  if (hash) throw new MelodiError("malformed-share");
+  return parseSongText(searchParams, options);
 }

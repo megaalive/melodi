@@ -2,6 +2,21 @@
 
 Melodi is a static, vanilla JavaScript songwriting shell with a canonical song model, a Web Audio melody player, and a bounded melody gap generator. It has zero runtime dependencies and saves canonical project drafts in browser storage.
 
+## AI agents · Buat lagu dan bagikan tautannya
+
+**[Play this example](https://megaalive.github.io/melodi/?song=Am.A4.C5.E5.-,F.C5.A4.G4.A4,G.B4.D5.G5.D5,C.E5.D5.C5.-&title=Senja&bpm=96)** · [Agent instructions](AGENTS.md) · [Plain text reference](https://megaalive.github.io/melodi/llms.txt) · [6/8 example](examples/lampu-kota.txt)
+
+Tanpa alat, tulis tautan langsung. Setelah `?song=`, pisahkan birama dengan koma. Tulis akor diikuti nada dengan pemisah titik. Dalam `Am.A4.C5.E5.-`, tanda `-` menahan E5. Gunakan `R` untuk jeda dan `Fs4` untuk F kres. Kirim tautan lengkap, lalu tekan **Play**.
+
+With Node 22+, run from the repository root. No npm install required to compose.
+
+```sh
+node tools/compose.mjs "Am.A4.C5.E5.-,F.C5.A4,G.B4.D5,C.C5"
+node tools/compose.mjs --file examples/lampu-kota.txt
+```
+
+The CLI decodes the result and compares the musical data before printing one URL. Add `--native` for a Studio link or `--json` for both links and counts. See [llms.txt](llms.txt) for tempo, drums, meter and other settings.
+
 ## Run
 
 Use Node.js with native ES module and `node:test` support:
@@ -92,11 +107,9 @@ await window.melodi.commands.saveBrowserSongCopy("A separate version");
 
 ## Share URL
 
-Melodi packages new share links in the query string, for example `?m=1.j....`. Query payloads survive external redirects and link wrappers more reliably than fragments. Existing `#m=...` links remain supported for backward compatibility.
+Readable `?song=` links open a simple score as an editable shared project. **Share** exports the current project as `?m=7.j.…` (Base64URL) or `?m=7.g.…` (gzip), removing the original score parameters. This preserves melody, expression, lyrics, chords, accompaniment settings, percussion and supported mix controls. IDs are regenerated from portable indexes. The reader accepts versions 1–7 and legacy `#m=` links. Encoded projects take precedence over readable scores.
 
-The v1 share envelope is deliberately track-oriented. Today it carries the lead melody/lyrics track and a harmony/chord track; future readers can add guitar, bass, drums, automation, and other instrument tracks without changing old links. Canonical entity UUIDs are not embedded in the URL. Portable relationships use indexes and fresh IDs are generated when a shared project is opened.
-
-Small projects use plain Base64URL (`1.j`) so opening a simple link does not depend on browser decompression support. Larger projects use native gzip `CompressionStream` (`1.g`) when available. Opening a share link is ephemeral: it does not overwrite the existing local autosave draft until the user explicitly chooses **Save draft**.
+Opening a shared song leaves the local recovery draft untouched. Save explicitly to keep edits. Links contain the song data, so avoid putting confidential text in them.
 
 ## Edit history
 

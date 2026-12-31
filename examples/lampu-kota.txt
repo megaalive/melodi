@@ -1,0 +1,14 @@
+title=Lampu Kota
+bpm=84
+meter=6/8
+key=Dm
+drums=soft
+
+Dm R A4 D5 F5 - E5
+Bb D5 - - R A4 C5
+F C5 - A4 C5 D5 A4
+C G4 - - E5 D5 C5
+Dm R A4 D5 F5 - E5
+Bb D5 - - R F5 A5
+A E5 - - E5 F5 Cs5
+Dm D5 - - - - -
