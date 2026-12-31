@@ -1,6 +1,6 @@
 import { PPQ, createId, createSong, MelodiError } from "../core/model.js?v=20261003.99";
 
-import { clearSongText, parseSongText } from "./song-text.js?v=1";
+import { clearSongText, parseSongText } from "./song-text.js?v=2";
 
 export const SHARE_FORMAT = "melodi-share";
 export const SHARE_VERSION = 7;
@@ -93,7 +93,7 @@ function encodeNote(note) {
   const bend = Array.isArray(note.pitchBend)
     ? note.pitchBend.map((point) => [point.position, point.semitones])
     : null;
-  const expression = Object.hasOwn(note, "volume") || Object.hasOwn(note, "pan")
+  const expression = (note.volume ?? 1) !== 1 || (note.pan ?? 0) !== 0
     ? [note.volume ?? 1, note.pan ?? 0]
     : null;
   const vibrato = note.vibrato

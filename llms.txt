@@ -1,29 +1,62 @@
-# Melodi — compose a playable link / buat tautan lagu
+# Melodi — compose, play and share / buat dan bagikan lagu
 
-Reply with a clickable URL, then say “Tekan Play”. No tools required.
-Copy the shape below and replace the music. One line, no spaces or ellipses.
+Write new music. Reply with a clickable link, then say “Tekan Play”.
+No code required. Copy the syntax and replace the music. One line, no spaces.
 
-https://megaalive.github.io/melodi/?song=C.E4.G4.C5.-,F.A4.C5.R.A4,G.B4.D5.C5.B4,C.C5&title=Pagi+Baru&bpm=96
+https://megaalive.github.io/melodi/?song=C.E4:360.G4.C5.-,F.A4.C5.R.A4,G.B4.D5.C5.B4,C.C5&title=Pagi+Baru&bpm=96&transpose=2&bend=3:whole-release&vibrato=11:subtle
 
-- Comma = next bar (birama). Dot = next item. First item = chord (akor).
-- Each bar divides evenly among the items after the chord. Start with four.
-- C.E4.G4.C5.- means C major with E4 G4 C5 hold. C.C5 holds C5 all bar.
-- R = rest (jeda). - = hold the immediately preceding note (tahan), even across bars.
-- A through G with octave, e.g. A4, Bb4, Fs4. Use s for sharp, never a literal #.
-- Chords use no octave. Examples: C, Dm, Bb, Fsm, Bdim, Caug. No seventh chords.
-- Use 1–64 bars, at most 16 slots per bar, at least one sounding note overall.
-  Choose 1, 2, 3, 4, 6, 8, 12 or 16 slots for an exact subdivision in all meters.
+1. Comma = new bar. Dot = next item. First item is the chord.
+   C.E4:360.G4.C5.- plays E4 for 360 ticks, G4 for 480, C5 for 960.
+   There is a 120-tick gap before G4. R rests and - holds one slot.
+   Use Fs4 for F sharp, Bb4 for B flat. Never use raw # in a URL.
+2. Count sounding notes from 1 in written order. Skip chords, R and -.
+   In the example C5 is note 3. It bends and releases. Note 11 has vibrato.
+3. Append optional settings with &name=value. Use each name once.
+   Use + for spaces, %26 for literal &, %2B for literal +. No ellipses.
 
-Append optional settings once each using &name=value. Defaults listed first.
-- title=Melodi (URL encode text, + for spaces, maximum 120 characters)
-- bpm=96 (20–300, integer quarter notes per minute)
-- meter=4/4 or 3/4 or 6/8 (try six slots in 6/8)
-- key=first chord's root and mode, or set C, Dm, Bb, Fsm etc. This labels the key and does not transpose notes.
-- harmony=arpeggio or block
-- bass=root or root-fifth
-- drums=off or soft
+Timing and tonality
+- title=Pagi+Baru (default Melodi). bpm=96 (20–300 quarter notes/minute).
+- meter=4/4 (also 3/4, 6/8, 7/8 etc.). Bar ticks = 1920 * numerator / denominator.
+- Each bar divides evenly among 1–16 slots. Choose 4 in 4/4, 6 in 6/8.
+- E4:360 sets duration. E4@120:360 starts at tick 120 WITHIN this bar.
+- duration=1:360,3:960 overrides note lengths. Quarter=480, eighth=240, sixteenth=120.
+- key=Am labels written notes. Default is first chord's root and mode, C for N.
+- transpose=2 moves key, chords and notes up two semitones. Use -2 to lower.
+- shift=2:-12,4:7 changes individual notes before global transpose.
+- scale=0,2,4,7,9&scaleName=Pentatonic overrides the scale without snapping pitches.
 
-For 4/4 at 96 BPM, 24 bars last one minute. Keep a motif, change the response.
-Do not invent encoded ?m= data. Studio Share captures edits in that format.
-Node 22+ from repo root: node tools/compose.mjs "C.C4.E4.G4.-,F.A4,G.B4,C.C5"
-Guide: https://github.com/megaalive/melodi/blob/main/AGENTS.md
+Expression (note number:value, comma separates entries)
+- bend=3:whole-release,5:half. Presets: half, whole, half-release, whole-release.
+- bend=3:0/0:0.35/2:0.65/2:1/0 means position/semitones. Use 2–16 points.
+  Start at position 0, increase to at most 1. Pitch offset -12 to 12.
+- vibrato=3:subtle,5:5.8:0.25:0.3. Presets subtle, vocal, wide or Hz:depth:delay.
+- volume=1:0.8,3:0.95 (0 to 1). pan=2:-0.4 (left -1 to right 1).
+- anchor=1,4&lock=3&generated=2 sets note flags. generated labels existing notes.
+
+Accompaniment
+- Chords C, Dm, Bb, Fsm, Bdim, Caug. N = no automatic chord. No sevenths.
+- Use N in every bar with chords=C:0:960:lock,G:960:960 (name:start:duration[:lock]).
+  Chord and hit start ticks are absolute from the song start. First tick is 0.
+- harmony=arpeggio or block. bass=root or root-fifth. drums=off, soft or pop.
+- hits=kick:0:100:accent,snare:480:75:ghost:120:-0.2:1
+  Format piece:tick[:velocity:articulation:duration:pan:tuning]. Velocity 1–127.
+  normal, ghost or accent. Tuning -12 to 12. Pieces kick, snare, high-tom,
+  mid-tom, low-tom, open-hi-hat, closed-hi-hat, ride, crash.
+- mix=melody:0.9,harmony:0.75,bass:0.6,snare:0.5. Levels 0 to 1.
+
+Lyrics, form and Studio generators
+- lyrics=Pagi+baru&syllables=1:Pa,2-3:gi,4:ba,5:ru or syllables=auto.
+- phrases=1-6,7-11 groups notes. sections=1:Verse,2:Chorus groups phrases.
+- progression=pop, ballad, jazz or fifths replaces unlocked chords. Pick ONE.
+- Fill a rest with the seeded generator using this complete example:
+https://megaalive.github.io/melodi/?song=C.C4.R.R.G4&anchor=1,2&phrases=1-2&gap=480:1440:42:1:smooth
+- gap=start:end:seed[:candidate:style]. Use 120-tick boundaries between anchors.
+
+Share and edit
+- Text scores allow 1–64 bars. Use Node 22+ in the repo for longer projects.
+  node tools/compose.mjs --file examples/expressive.txt --json
+  node tools/compose.mjs --project song.melodi.json --transpose -2
+- Copy url exactly or use nativeUrl to freeze the result. Never invent ?m= data.
+- Use Studio Share after edits. Mute, solo, loop, view and previews are local.
+- Full guide https://github.com/megaalive/melodi/blob/main/docs/compose.md
+- Agent recipe https://github.com/megaalive/melodi/blob/main/AGENTS.md

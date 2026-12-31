@@ -4,18 +4,22 @@ Melodi is a static, vanilla JavaScript songwriting shell with a canonical song m
 
 ## AI agents · Buat lagu dan bagikan tautannya
 
-**[Play this example](https://megaalive.github.io/melodi/?song=Am.A4.C5.E5.-,F.C5.A4.G4.A4,G.B4.D5.G5.D5,C.E5.D5.C5.-&title=Senja&bpm=96)** · [Agent instructions](AGENTS.md) · [Plain text reference](https://megaalive.github.io/melodi/llms.txt) · [6/8 example](examples/lampu-kota.txt)
+**[▶ Pagi Baru · transpose +2, durasi, bend dan vibrato](https://megaalive.github.io/melodi/?song=C.E4:360.G4.C5.-,F.A4.C5.R.A4,G.B4.D5.C5.B4,C.C5&title=Pagi+Baru&bpm=96&transpose=2&bend=3:whole-release&vibrato=11:subtle)**
 
-Tanpa alat, tulis tautan langsung. Setelah `?song=`, pisahkan birama dengan koma. Tulis akor diikuti nada dengan pemisah titik. Dalam `Am.A4.C5.E5.-`, tanda `-` menahan E5. Gunakan `R` untuk jeda dan `Fs4` untuk F kres. Kirim tautan lengkap, lalu tekan **Play**.
+[AGENTS.md](AGENTS.md) · [llms.txt](https://megaalive.github.io/melodi/llms.txt) · [Panduan lengkap dan batas fitur](docs/compose.md) · [Contoh ekspresif](examples/expressive.txt) · [Contoh 6/8](examples/lampu-kota.txt)
 
-With Node 22+, run from the repository root. No npm install required to compose.
+Coba satu birama dengan `?song=C.E4:360.G4.C5.-&transpose=2&bend=3:whole-release`. Angka 360 adalah panjang nada pertama dalam tick. Nada berikutnya tetap mulai di tick 480. Nada ketiga ditahan selama dua ketuk dan dibengkokkan naik dua semiton lalu kembali. Transpose menggeser melodi, akor, dan nada dasar C ke D. Tekan **Play** untuk mendengarkan.
+
+Write a readable URL directly or use Node 22+ from the repository root without npm install.
 
 ```sh
-node tools/compose.mjs "Am.A4.C5.E5.-,F.C5.A4,G.B4.D5,C.C5"
-node tools/compose.mjs --file examples/lampu-kota.txt
+node tools/compose.mjs "song=C.E4:360.G4.C5.-,C.C5&transpose=2&bend=3:whole-release"
+node tools/compose.mjs --file examples/expressive.txt --json
+node tools/compose.mjs --file examples/lampu-kota.txt --native
+node tools/compose.mjs --project song.melodi.json --transpose -2
 ```
 
-The CLI decodes the result and compares the musical data before printing one URL. Add `--native` for a Studio link or `--json` for both links and counts. See [llms.txt](llms.txt) for tempo, drums, meter and other settings.
+The CLI checks the decoded musical data before returning a URL. Use `--export` to inspect a score as Studio JSON. The [full reference](docs/compose.md) covers timing, expression curves, scales, locks, chord timelines, melodic generation, accompaniment, drum articulation, mix, syllable mapping, sections and project conversion.
 
 ## Run
 
@@ -59,6 +63,9 @@ window.melodi.commands.addNote({ pitch: 60, startTick: 1920, durationTicks: 480 
 window.melodi.commands.updateNote(noteId, { pitch: 62 })
 window.melodi.commands.deleteNote(noteId)
 window.melodi.commands.setLyrics("raw lyric text")
+// With enough notes, map the current text to the active range.
+window.melodi.commands.mapLyricsToNotes()
+window.melodi.commands.applyDrumGroovePreset("pop")
 window.melodi.commands.setAnchor(noteId, true)
 window.melodi.commands.setLocked(noteId, true)
 window.melodi.commands.selectRange(0, 1920)
@@ -107,7 +114,7 @@ await window.melodi.commands.saveBrowserSongCopy("A separate version");
 
 ## Share URL
 
-Readable `?song=` links open a simple score as an editable shared project. **Share** exports the current project as `?m=7.j.…` (Base64URL) or `?m=7.g.…` (gzip), removing the original score parameters. This preserves melody, expression, lyrics, chords, accompaniment settings, percussion and supported mix controls. IDs are regenerated from portable indexes. The reader accepts versions 1–7 and legacy `#m=` links. Encoded projects take precedence over readable scores.
+Readable `?song=` links compile the [score and expression parameters](docs/compose.md) into an editable shared project. Use a native link to preserve generator results across future versions. **Share** exports the current project as `?m=7.j.…` (Base64URL) or `?m=7.g.…` (gzip), removing the original score parameters. This preserves melody, expression, lyrics, chords, accompaniment settings, percussion and supported mix controls. IDs are regenerated from portable indexes. The reader accepts versions 1–7 and legacy `#m=` links. Encoded projects take precedence over readable scores.
 
 Opening a shared song leaves the local recovery draft untouched. Save explicitly to keep edits. Links contain the song data, so avoid putting confidential text in them.
 

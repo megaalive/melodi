@@ -1,10 +1,11 @@
+import { bendPreset, vibratoPreset } from "./core/expression-presets.js?v=1";
 import { createProgressionWorkspace } from './ui/progression.js?v=20261003.99';
 import { createStudioWorkspace, musicalPosition, noteVolumeForVelocity } from "./ui/studio.js?v=20261003.99&ux=20261213.4";
 import { harmonyContextRange, renderHarmonyInspector, setHarmonyEditorRange, readChordDrawDefaults, renderChordDrawControl } from "./ui/harmony.js?v=20261003.99";
 import { automaticLoopEndTick, canonicalSongEndTick as musicalEndTick } from "./core/timeline.js?v=20261003.99&rhythm=20261213.1";
 import { harmonyKeyboardIntent } from "./ui/harmony-interactions.js?v=20261003.99";
 import { PPQ, createBlankSong, createId, createSong, midiToPitch, pitchToMidi, setCloneProbe } from "./core/model.js?v=20261003.99";
-import { createCommands } from "./core/commands.js?v=20261003.99&patch=20261012.1&project=20261213.1&playback=20261213.2";
+import { createCommands } from "./core/commands.js?v=20261003.99&patch=20261012.1&project=20261213.1&playback=20261213.2&song=2";
 import { MAX_ROLL_ZOOM, MIN_ROLL_ZOOM, ROLL_ZOOM_STEP, SNAP_TICKS } from "./core/editor.js";
 import { normalizePlaybackState, normalizeRuntimeState, VIEW_REGION_MODES } from "./core/runtime-state.js?v=20261003.99";
 import { DEFAULT_LANGUAGE, message } from "./i18n/messages.js?v=20261003.99&project=20261213.1&entry=20261213.4";
@@ -27,8 +28,8 @@ import { createDraftPersistence } from "./storage/draft.js?v=20261003.99&project
 import { createBrowserLibrary } from "./storage/browser-library.js?v=20261003.99&project=20261213.1";
 import { readUiPreferences, writeUiPreferences } from "./storage/ui-preferences.js?v=20261003.99";
 import { createIdeaBoard } from "./storage/idea-board.js?v=20261003.99";
-import { createShareUrl, decodeShareLocation } from "./io/share.js?v=20261003.99&song=1";
-import { clearSongText } from "./io/song-text.js?v=1";
+import { createShareUrl, decodeShareLocation } from "./io/share.js?v=20261003.99&song=2";
+import { clearSongText } from "./io/song-text.js?v=2";
 import { deserializeProject, serializeProject } from "./core/serialization.js?v=20261003.99";
 import { saveProjectFile as saveSerializedProjectFile } from "./io/project-file.js?v=20261003.99";
 import { createPerfProbe, perfEnabled } from "./ui/perf.js?v=20261003.99";
@@ -567,41 +568,6 @@ function transposeSelectedNotes(delta) {
 function setSelectedDuration(durationTicks) {
   if (!Number.isSafeInteger(durationTicks) || durationTicks <= 0) return [];
   return updateSelectedNotes(() => ({ durationTicks }));
-}
-
-function bendPreset(name) {
-  if (name === "half") return [
-    { position: 0, semitones: 0 },
-    { position: 0.3, semitones: 1 },
-    { position: 1, semitones: 1 }
-  ];
-  if (name === "half-release") return [
-    { position: 0, semitones: 0 },
-    { position: 0.22, semitones: 1 },
-    { position: 0.62, semitones: 1 },
-    { position: 1, semitones: 0 }
-  ];
-  if (name === "whole") return [
-    { position: 0, semitones: 0 },
-    { position: 0.3, semitones: 2 },
-    { position: 1, semitones: 2 }
-  ];
-  if (name === "whole-release") return [
-    { position: 0, semitones: 0 },
-    { position: 0.22, semitones: 2 },
-    { position: 0.62, semitones: 2 },
-    { position: 1, semitones: 0 }
-  ];
-  if (name === "clear") return null;
-  return undefined;
-}
-
-function vibratoPreset(name) {
-  if (name === "subtle") return { rateHz: 5.5, depthSemitones: 0.15, delayPosition: 0.3 };
-  if (name === "vocal") return { rateHz: 5.8, depthSemitones: 0.3, delayPosition: 0.2 };
-  if (name === "wide") return { rateHz: 5, depthSemitones: 0.6, delayPosition: 0.15 };
-  if (name === "clear") return null;
-  return undefined;
 }
 
 function setSelectedVibrato(name) {
@@ -2603,6 +2569,7 @@ const publicCommands = Object.freeze({
   saveIdea: (input) => commands.saveIdea(input),
   renameIdea: (ideaId, title) => commands.renameIdea(ideaId, title),
   deleteIdea: (ideaId) => commands.deleteIdea(ideaId),
+  applyDrumGroovePreset: commands.applyDrumGroovePreset,
   addPercussionHit: commands.addPercussionHit,
   updatePercussionHit: commands.updatePercussionHit,
   deletePercussionHit: commands.deletePercussionHit,
@@ -2610,6 +2577,7 @@ const publicCommands = Object.freeze({
   clearPercussionSelection: commands.clearPercussionSelection,
   deletePercussionHits: commands.deletePercussionHits,
   duplicatePercussionHits: commands.duplicatePercussionHits,
+  mapLyricsToNotes: commands.mapLyricsToNotes,
   setLyrics: commands.setLyrics,
   addLyricSyllable: commands.addLyricSyllable,
   updateLyricSyllable: commands.updateLyricSyllable,
